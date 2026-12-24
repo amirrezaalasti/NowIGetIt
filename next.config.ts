@@ -84,6 +84,8 @@ const nextConfig: NextConfig = {
       },
       { source: "/api/tts/:path*", destination: `${LOCAL_API}/api/tts/:path*` },
       { source: "/api/video/:path*", destination: `${LOCAL_API}/api/video/:path*` },
+      { source: "/api/studio", destination: `${LOCAL_API}/api/studio` },
+      { source: "/api/studio/:path*", destination: `${LOCAL_API}/api/studio/:path*` },
       { source: "/api/learn", destination: `${LOCAL_API}/api/learn` },
       { source: "/api/learn/:path*", destination: `${LOCAL_API}/api/learn/:path*` },
       {

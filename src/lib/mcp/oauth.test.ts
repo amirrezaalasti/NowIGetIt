@@ -86,3 +86,15 @@ test("resourcesMatch ignores trailing slashes", () => {
     true,
   );
 });
+
+test("a grant covers its own server and the parts under it, nothing else", () => {
+  const all = oauth.mcpResourceUrl("https://example.com");
+  const studio = oauth.mcpResourceUrl("https://example.com", "studio");
+  assert.equal(studio, "https://example.com/api/mcp/studio");
+  assert.equal(oauth.resourceCovers(all, studio), true);
+  assert.equal(oauth.resourceCovers(studio, studio), true);
+  assert.equal(oauth.resourceCovers(studio, all), false);
+  assert.equal(oauth.resourceCovers(studio, oauth.mcpResourceUrl("https://example.com", "learn")), false);
+  assert.equal(oauth.resourceCovers(studio, `${studio}s`), false);
+  assert.equal(oauth.resourceCovers(all, "https://evil.example/api/mcp/studio"), false);
+});

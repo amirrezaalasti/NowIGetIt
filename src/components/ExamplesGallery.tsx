@@ -6,6 +6,7 @@ import { InteractiveLab } from "@/components/InteractiveLab";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { QuizRunner } from "@/components/QuizRunner";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { LiveSample } from "@/components/studio/LiveSample";
 import { checkLabProgressLocally, gradeQuizLocally } from "@/lib/examples/local-grading";
 import {
   AUDIENCE_LABEL,
@@ -245,7 +246,7 @@ function HowItWasMade() {
     >
       <Eyebrow>How these were made</Eyebrow>
       <h2 className="mt-1 font-[family-name:var(--font-display)] text-2xl tracking-tight text-[var(--ink)]">
-        A chat model drove the connector end to end
+        A chat model drove our first generator end to end
       </h2>
       <ol className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-relaxed text-[var(--ink-muted)]">
         {steps.map((step) => (
@@ -270,6 +271,17 @@ function HowItWasMade() {
   );
 }
 
+function LiveExamples() {
+  return (
+    <div className="mb-14 mt-8 max-w-4xl">
+      <LiveSample start="crispr" />
+      <p className="mt-3 text-sm leading-relaxed text-[var(--ink-muted)]">
+        These are drawn live in your browser, silent until a voice is recorded. Sign in to open a copy and change it.
+      </p>
+    </div>
+  );
+}
+
 export function ExamplesGallery() {
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -290,21 +302,22 @@ export function ExamplesGallery() {
       <div className="max-w-3xl animate-rise">
         <Eyebrow>Examples</Eyebrow>
         <h1 className="mt-1 font-[family-name:var(--font-display)] text-4xl tracking-tight text-[var(--ink)] sm:text-5xl">
-          Made from a chat, start to finish
+          Watch, then make your own
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--ink-muted)]">
-          Everything below was generated through the Now I Get It connector by an AI model in one
-          sitting: the storyboards, the Manim code for every scene, the narration and subtitles, the
-          quiz, and the lab. Play them here, open the prompts to see what was asked, then make your
-          own.{" "}
-          <a href="#how" className="text-[var(--accent)] hover:underline">
-            How it works
-          </a>
-          .
+          Pick a topic, then try it in another look.
         </p>
       </div>
+      <LiveExamples />
 
-      <div className="mt-8 animate-rise-delay">
+      <h2 className="font-[family-name:var(--font-display)] text-2xl tracking-tight text-[var(--ink)]">Recorded videos, quizzes and labs</h2>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-muted)]">
+        An AI model made all of these from a chat. The videos are from our first generator, which wrote animation code for every scene.{" "}
+        <a href="#how" className="text-[var(--accent)] hover:underline">
+          How they were made
+        </a>
+      </p>
+      <div className="mt-5 animate-rise-delay">
         <SegmentedControl<Filter>
           label="Show"
           value={filter}

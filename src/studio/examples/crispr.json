@@ -1,0 +1,389 @@
+{
+ "title": "How CRISPR edits genes",
+ "question": "How can scientists change one spot in our DNA?",
+ "takeaway": "A guide finds the matching spot, a protein cuts there, and the cell repairs it.",
+ "language": "en",
+ "level": "everyone",
+ "terms": [
+  {
+   "term": "DNA",
+   "meaning": "The long molecule in your cells that stores instructions"
+  },
+  {
+   "term": "gene",
+   "meaning": "One instruction in the DNA"
+  },
+  {
+   "term": "Cas9",
+   "meaning": "A protein that cuts DNA, like tiny scissors"
+  },
+  {
+   "term": "guide RNA",
+   "meaning": "A short copy of letters that leads Cas9 to the matching spot"
+  },
+  {
+   "term": "CRISPR",
+   "meaning": "A gene editing tool borrowed from bacteria"
+  }
+ ],
+ "theme": "storybook",
+ "aspect": "16:9",
+ "captions": true,
+ "voice": "",
+ "sources": [],
+ "scenes": [
+  {
+   "id": "book",
+   "title": "A giant recipe book",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "Think of your cell as a kitchen. It holds a huge recipe book called DNA."
+    },
+    {
+     "id": "b2",
+     "say": "Each recipe is a gene. It is written with just four letters."
+    },
+    {
+     "id": "b3",
+     "say": "One wrong letter can spoil a recipe. Some illnesses start this way."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "map",
+     "type": "cards",
+     "items": [
+      {
+       "title": "Recipe book",
+       "text": "DNA",
+       "picture": "📖"
+      },
+      {
+       "title": "One recipe",
+       "text": "A gene, written in A, C, G and T",
+       "picture": "📝",
+       "at": "b2"
+      },
+      {
+       "title": "A typo",
+       "text": "Can cause illness",
+       "picture": "❌",
+       "at": "b3"
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "k1",
+     "kind": "general",
+     "text": "DNA uses four bases, and a single letter change can cause some diseases such as sickle cell disease."
+    }
+   ]
+  },
+  {
+   "id": "tool",
+   "title": "A trick from bacteria",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "Bacteria use CRISPR to fight viruses. Scientists turned it into an editing tool."
+    },
+    {
+     "id": "b2",
+     "say": "It has two parts. A guide RNA knows the address. Cas9 does the cutting."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "parts",
+     "type": "flow",
+     "direction": "right",
+     "nodes": [
+      {
+       "id": "bac",
+       "label": "Bacteria",
+       "picture": "🦠"
+      },
+      {
+       "id": "guide",
+       "label": "Guide RNA: finds",
+       "picture": "🧭",
+       "at": "b2"
+      },
+      {
+       "id": "cas",
+       "label": "Cas9: cuts",
+       "picture": "✂️",
+       "at": "b2"
+      }
+     ],
+     "edges": [
+      {
+       "from": "bac",
+       "to": "guide"
+      },
+      {
+       "from": "guide",
+       "to": "cas"
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "t1",
+     "kind": "general",
+     "text": "CRISPR-Cas9 is adapted from a bacterial defence against viruses."
+    }
+   ]
+  },
+  {
+   "id": "search",
+   "title": "Finding the spot",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "Scientists write a guide that matches one stretch of letters, about twenty long."
+    },
+    {
+     "id": "b2",
+     "say": "Cas9 carries the guide along the DNA, checking places one after another."
+    },
+    {
+     "id": "b3",
+     "say": "When the letters pair up, it stops. It has found its address."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "line",
+     "type": "scene2d",
+     "params": {
+      "p": -4
+     },
+     "objects": [
+      {
+       "id": "dna",
+       "kind": "line",
+       "position": [
+        -5,
+        0
+       ],
+       "to": [
+        5,
+        0
+       ],
+       "color": "sky",
+       "label": "DNA"
+      },
+      {
+       "id": "target",
+       "kind": "box",
+       "position": [
+        2,
+        0
+       ],
+       "size": [
+        1.6,
+        0.5
+       ],
+       "color": "coral",
+       "label": "matching spot"
+      },
+      {
+       "id": "cas",
+       "kind": "picture",
+       "picture": "✂️",
+       "size": 1,
+       "position": [
+        "p",
+        0.9
+       ],
+       "label": "Cas9"
+      },
+      {
+       "id": "guide",
+       "kind": "line",
+       "position": [
+        "p - 0.8",
+        0.4
+       ],
+       "to": [
+        "p + 0.8",
+        0.4
+       ],
+       "color": "accent",
+       "label": "guide"
+      }
+     ],
+     "steps": [
+      {
+       "at": "b2",
+       "params": {
+        "p": 0
+       },
+       "seconds": 3
+      },
+      {
+       "at": "b3",
+       "params": {
+        "p": 2
+       },
+       "seconds": 1.5
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "s1",
+     "kind": "general",
+     "text": "The Cas9 guide sequence that matches the target is about 20 letters long."
+    }
+   ]
+  },
+  {
+   "id": "cut",
+   "title": "Cut and repair",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "Now Cas9 cuts through both strands of the DNA."
+    },
+    {
+     "id": "b2",
+     "say": "The cell rushes to mend the break. This is where the change happens."
+    },
+    {
+     "id": "b3",
+     "say": "A quick patch often breaks the gene. With a sample to copy, the cell can rewrite it."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "fix",
+     "type": "flow",
+     "direction": "right",
+     "nodes": [
+      {
+       "id": "cut",
+       "label": "DNA is cut",
+       "picture": "✂️"
+      },
+      {
+       "id": "mend",
+       "label": "Cell mends it",
+       "picture": "🩹",
+       "at": "b2"
+      },
+      {
+       "id": "off",
+       "label": "Quick patch: gene off",
+       "picture": "📴",
+       "at": "b3"
+      },
+      {
+       "id": "new",
+       "label": "Copy a sample: new text",
+       "picture": "✏️",
+       "at": "b3"
+      }
+     ],
+     "edges": [
+      {
+       "from": "cut",
+       "to": "mend"
+      },
+      {
+       "from": "mend",
+       "to": "off"
+      },
+      {
+       "from": "mend",
+       "to": "new"
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "u1",
+     "kind": "general",
+     "text": "End joining repair often disrupts a gene; homology directed repair can copy a supplied template, less efficiently."
+    }
+   ]
+  },
+  {
+   "id": "care",
+   "title": "Powerful, not perfect",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "Doctors already use it to treat sickle cell disease, a blood illness."
+    },
+    {
+     "id": "b2",
+     "say": "But it can sometimes cut the wrong place. So every use needs careful checks."
+    },
+    {
+     "id": "b3",
+     "say": "So remember three moves. Find the spot, cut it, let the cell repair."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "sum",
+     "type": "cards",
+     "numbered": true,
+     "items": [
+      {
+       "title": "Find",
+       "picture": "🔍",
+       "at": "b3"
+      },
+      {
+       "title": "Cut",
+       "picture": "✂️",
+       "at": "b3"
+      },
+      {
+       "title": "Repair",
+       "picture": "🩹",
+       "at": "b3"
+      }
+     ],
+     "region": "main"
+    },
+    {
+     "id": "warn",
+     "type": "list",
+     "items": [
+      {
+       "text": "Used to treat **sickle cell disease**",
+       "at": "b1"
+      },
+      {
+       "text": "It can cut the wrong place, so check carefully",
+       "at": "b2"
+      }
+     ],
+     "until": "b3"
+    }
+   ],
+   "claims": [
+    {
+     "id": "w1",
+     "kind": "general",
+     "text": "A CRISPR therapy for sickle cell disease was approved in 2023; off-target cuts are a known risk."
+    }
+   ]
+  }
+ ]
+}

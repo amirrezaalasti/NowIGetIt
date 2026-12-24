@@ -1,5 +1,6 @@
-# Railway app: Next.js (MCP + UI) + FastAPI orchestration.
-# Manim stays on the existing worker (RENDER_WORKER_URL). Do not replace Dockerfile.
+# Railway app: Next.js (pages + MCP servers), FastAPI, and the Studio video engine.
+# Studio videos are drawn here by headless Chromium and joined by ffmpeg.
+# Only videos from the first generator use the Manim worker (RENDER_WORKER_URL).
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -14,6 +15,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     gnupg \
     ffmpeg \
+    fonts-noto-core \
+    fonts-noto-cjk \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
@@ -24,14 +27,16 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci \
+    && npx playwright-core install --with-deps chromium-headless-shell \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY tsconfig.json next.config.ts postcss.config.mjs ./
 COPY src ./src
 COPY public ./public
 COPY api ./api
 COPY backend ./backend
-COPY scripts/start-app.sh ./scripts/start-app.sh
+COPY scripts ./scripts
 RUN chmod +x ./scripts/start-app.sh \
     && NEXT_PUBLIC_API_BASE_URL= npm run build \
     && npm prune --omit=dev

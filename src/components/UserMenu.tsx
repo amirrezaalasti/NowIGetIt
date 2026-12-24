@@ -109,7 +109,7 @@ export function UserMenu() {
               onClick={() => setOpen(false)}
               className="block rounded-lg px-3 py-2 text-sm text-[var(--ink-muted)] transition hover:bg-[var(--surface)] hover:text-[var(--ink)]"
             >
-              Paper pipeline
+              Paper pipeline (first version)
             </Link>
             <button
               type="button"

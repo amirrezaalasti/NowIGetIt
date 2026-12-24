@@ -73,6 +73,7 @@ from backend.learn.schemas import (
     LearnGenerateRequest,
     QuizGradeRequest,
 )
+from backend.studio.api import router as studio_router
 from backend.schemas import (
     ContinueRequest,
     GenerateRequest,
@@ -168,6 +169,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.include_router(studio_router)
 
 
 @app.middleware("http")

@@ -10,7 +10,6 @@ import { UserMenu } from "@/components/UserMenu";
 const NAV = [
   { href: "/", label: "Create" },
   { href: "/examples", label: "Examples" },
-  { href: "/pipeline", label: "Pipeline" },
   { href: "/learn", label: "Learn" },
   { href: "/understand", label: "Understand" },
   { href: "/library", label: "Library" },
@@ -18,7 +17,7 @@ const NAV = [
 ] as const;
 
 function isActive(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return href === "/" ? pathname === "/" || pathname.startsWith("/studio/") : pathname.startsWith(href);
 }
 
 export function AppHeader() {

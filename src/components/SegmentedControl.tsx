@@ -31,7 +31,7 @@ export function SegmentedControl<T extends string>({
       <div
         role="radiogroup"
         aria-label={label}
-        className="inline-flex max-w-full flex-wrap rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] p-0.5"
+        className="inline-flex max-w-full flex-wrap self-start rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] p-0.5"
       >
         {options.map((opt) => {
           const selected = value === opt.id;

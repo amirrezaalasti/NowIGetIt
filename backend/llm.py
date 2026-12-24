@@ -94,12 +94,18 @@ class OpenRouterClient:
         max_tokens: int = 4096,
         json_mode: bool = False,
         model: Optional[str] = None,
+        cache_system: bool = False,
     ) -> str:
+        resolved_model = model or self.model
+        # Most providers cache a repeated prefix by themselves; Claude has to be asked.
+        mark = cache_system and "openrouter.ai" in (self.settings.openrouter_base_url or "") and resolved_model.startswith("anthropic/")
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": system},
+            {
+                "role": "system",
+                "content": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}] if mark else system,
+            },
             {"role": "user", "content": user},
         ]
-        resolved_model = model or self.model
         kwargs: dict[str, Any] = {
             "model": resolved_model,
             "messages": messages,
@@ -134,6 +140,7 @@ class OpenRouterClient:
         temperature: float = 0.3,
         max_tokens: int = 4096,
         model: Optional[str] = None,
+        cache_system: bool = False,
     ) -> dict[str, Any]:
         raw = self.chat(
             system=system,
@@ -142,6 +149,7 @@ class OpenRouterClient:
             max_tokens=max_tokens,
             json_mode=True,
             model=model,
+            cache_system=cache_system,
         )
         return parse_json_object(raw)
 

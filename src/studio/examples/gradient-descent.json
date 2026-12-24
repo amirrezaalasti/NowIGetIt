@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "title": "Gradient descent, walking downhill",
+  "question": "How does a model find the lowest error without seeing the whole landscape?",
+  "takeaway": "Measure the slope where you stand, step against it, and repeat.",
+  "theme": "night",
+  "scenes": [
+    {
+      "id": "hook",
+      "title": "How do you find the bottom in the fog?",
+      "layout": "title",
+      "beats": [
+        { "id": "b1", "say": "You are on a hillside in thick fog, and you want to reach the lowest point." },
+        { "id": "b2", "say": "You cannot see the valley. But you can feel which way the ground tilts." }
+      ],
+      "blocks": [
+        { "id": "clue", "type": "text", "style": "lead", "at": "b2", "text": "All you can feel is the **slope** under your feet." }
+      ]
+    },
+    {
+      "id": "slope",
+      "title": "The slope tells you which way is down",
+      "layout": "wide-left",
+      "beats": [
+        { "id": "b1", "say": "Here is a simple valley. The curve is x squared, and we start on the right-hand side." },
+        { "id": "b2", "say": "The tangent line shows the slope at our feet. It is positive, so uphill is to the right." },
+        { "id": "b3", "say": "So we step left. As we near the bottom, the slope shrinks toward zero." }
+      ],
+      "blocks": [
+        {
+          "id": "bowl", "type": "plot", "region": "left", "x": [-3, 3], "y": [-1, 9], "params": { "a": 2.5 },
+          "xLabel": "position x", "yLabel": "height",
+          "curves": [{ "id": "f", "expr": "x^2", "label": "$f(x)=x^2$" }],
+          "points": [{ "id": "p", "curve": "f", "x": "a", "label": "x = {x:1}" }],
+          "tangents": [{ "curve": "f", "x": "a", "label": "slope {slope:1}", "color": "sky", "at": "b2" }],
+          "steps": [{ "at": "b3", "params": { "a": 0.5 }, "seconds": 3 }]
+        },
+        { "id": "rule", "type": "equation", "region": "right", "at": "b2", "lines": [{ "tex": "\\sky{f'(x)} = 2x", "note": "slope at x" }, { "tex": "x \\leftarrow x - \\hot{\\eta}\\,\\sky{f'(x)}", "note": "step against the slope", "at": "b3" }] }
+      ],
+      "claims": [
+        { "id": "deriv", "kind": "math", "text": "The slope of x squared is 2x", "left": "((x+0.0001)^2 - (x-0.0001)^2)/0.0002", "right": "2*x", "vars": { "x": [-3, 3] }, "tolerance": 0.000001 }
+      ]
+    },
+    {
+      "id": "surface",
+      "title": "With two knobs, the valley is a surface",
+      "layout": "focus",
+      "beats": [
+        { "id": "b1", "say": "Real models have many knobs. With two of them, the error is a surface you can walk on." },
+        { "id": "b2", "say": "The rule is the same. At every point, step in the steepest downhill direction, and spiral in to the minimum." }
+      ],
+      "blocks": [
+        {
+          "id": "world", "type": "scene3d", "camera": { "azimuth": 35, "elevation": 32 }, "axes": { "size": 2.9, "labels": ["$w_1$", "$w_2$", "error"] }, "params": { "k": 0 },
+          "objects": [
+            { "id": "bowl", "kind": "surface", "z": "0.28*(x^2 + 1.4*y^2)", "x": [-2.3, 2.3], "y": [-2.3, 2.3], "color": "accent", "opacity": 0.85 },
+            { "id": "path", "kind": "curve", "x": "2*exp(-0.5*u)", "y": "1.8*exp(-0.9*u)", "z": "0.28*(4*exp(-u) + 1.4*3.24*exp(-1.8*u)) + 0.05", "u": [0, "0.001 + k"], "color": "hot", "thickness": 0.04, "at": "b2" },
+            { "id": "ball", "kind": "sphere", "radius": 0.13, "color": "hot", "position": ["2*exp(-0.5*k)", "1.8*exp(-0.9*k)", "0.28*(4*exp(-k) + 1.4*3.24*exp(-1.8*k)) + 0.13"], "label": "current weights" }
+          ],
+          "steps": [{ "at": "b2", "params": { "k": 5 }, "camera": { "azimuth": 85, "elevation": 40 }, "seconds": 5 }]
+        }
+      ]
+    },
+    {
+      "id": "loop",
+      "title": "The whole algorithm is a loop",
+      "layout": "wide-right",
+      "beats": [
+        { "id": "b1", "say": "In code, it is only a few lines. Compute the gradient at the current point." },
+        { "id": "b2", "say": "Then move a small step against it. The learning rate sets how small." },
+        { "id": "b3", "say": "Repeat until the slope is almost flat. That is the bottom." }
+      ],
+      "blocks": [
+        { "id": "cycle", "type": "flow", "region": "left", "direction": "cycle", "nodes": [{ "id": "measure", "label": "Measure slope", "color": "sky" }, { "id": "step", "label": "Step downhill", "color": "hot" }, { "id": "check", "label": "Flat yet?", "color": "accent" }], "edges": [{ "from": "measure", "to": "step" }, { "from": "step", "to": "check" }, { "from": "check", "to": "measure", "label": "no" }], "steps": [{ "at": "b1", "highlight": ["measure"] }, { "at": "b2", "highlight": ["step"] }, { "at": "b3", "highlight": ["check"] }] },
+        { "id": "src", "type": "code", "region": "right", "language": "python", "code": "x = 2.5\nrate = 0.1\n\nwhile True:\n    slope = 2 * x\n    x = x - rate * slope\n    if abs(slope) < 0.01:\n        break", "steps": [{ "at": "b1", "lines": [5, 5] }, { "at": "b2", "lines": [6, 6] }, { "at": "b3", "lines": [7, 8] }] }
+      ]
+    }
+  ]
+}

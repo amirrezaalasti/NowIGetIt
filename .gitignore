@@ -61,3 +61,10 @@ media/
 
 # Copied from sampleVideo/ for Next.js static serving (see copy-sample-video)
 public/samples/*.mp4
+
+# Built by scripts/build-studio.mjs
+/public/studio/
+/dist/
+
+# Made by the local Studio MCP server
+/videos/

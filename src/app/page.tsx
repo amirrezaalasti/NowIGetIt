@@ -1,9 +1,13 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BrandLogo } from "@/components/BrandLogo";
-import { Generator } from "@/components/Generator";
+import { Home } from "@/components/studio/Home";
 
-export default function Home() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ job?: string | string[] }> }) {
+  // Links to videos from the first generator used to live here.
+  const { job } = await searchParams;
+  if (typeof job === "string") redirect(`/classic?job=${encodeURIComponent(job)}`);
   return (
     <main className="relative flex flex-1 flex-col overflow-x-clip bg-atmosphere">
       <div className="pointer-events-none absolute inset-0 grid-haze" aria-hidden />
@@ -19,7 +23,7 @@ export default function Home() {
             </section>
           }
         >
-          <Generator />
+          <Home />
         </Suspense>
       </div>
     </main>

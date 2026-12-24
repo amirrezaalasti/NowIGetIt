@@ -11,3 +11,4 @@ pymongo>=4.10.0
 supabase>=2.10.0
 matplotlib>=3.8.0
 numpy>=1.26.0
+mutagen>=1.47.0

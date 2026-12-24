@@ -1,0 +1,316 @@
+{
+ "title": "How to change a flat bicycle tyre",
+ "question": "How do you fix a flat tyre if you have never done it?",
+ "takeaway": "Wheel off, tube out, find the cause, new tube in, pump up.",
+ "language": "en",
+ "level": "everyone",
+ "terms": [
+  {
+   "term": "inner tube",
+   "meaning": "The soft rubber ring inside the tyre that holds the air"
+  },
+  {
+   "term": "tyre lever",
+   "meaning": "A small flat tool for lifting the tyre off the wheel"
+  },
+  {
+   "term": "valve",
+   "meaning": "The little stem where you pump in air"
+  },
+  {
+   "term": "rim",
+   "meaning": "The metal edge of the wheel that holds the tyre"
+  }
+ ],
+ "theme": "playground",
+ "aspect": "16:9",
+ "captions": true,
+ "voice": "",
+ "sources": [],
+ "scenes": [
+  {
+   "id": "need",
+   "title": "What you need",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "A flat tyre is easy to fix. Inside it sits a soft ring of air, the inner tube."
+    },
+    {
+     "id": "b2",
+     "say": "You need a new tube, two tyre levers and a pump."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "kit",
+     "type": "cards",
+     "items": [
+      {
+       "title": "New inner tube",
+       "text": "Same size as printed on your tyre",
+       "picture": "⭕"
+      },
+      {
+       "title": "Two tyre levers",
+       "picture": "🥄",
+       "at": "b2"
+      },
+      {
+       "title": "Pump",
+       "picture": "💨",
+       "at": "b2"
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "n1",
+     "kind": "general",
+     "text": "The tyre size is printed on the side of the tyre and the new tube must match it."
+    }
+   ]
+  },
+  {
+   "id": "off",
+   "title": "Get the tube out",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "First, take the wheel off. Open the lever or loosen the nuts at its centre. Rim brakes may need opening."
+    },
+    {
+     "id": "b2",
+     "say": "Let out any air. Then hook a tyre lever under the tyre edge and lift it over the rim."
+    },
+    {
+     "id": "b3",
+     "say": "Slide the second lever around until one side is free. Then pull out the old tube."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "steps",
+     "type": "cards",
+     "numbered": true,
+     "items": [
+      {
+       "title": "Wheel off",
+       "text": "Rear wheel: first shift to the smallest cog",
+       "picture": "🚲"
+      },
+      {
+       "title": "Lift the edge",
+       "text": "Lever under tyre, over the rim",
+       "picture": "🥄",
+       "at": "b2"
+      },
+      {
+       "title": "Pull out tube",
+       "text": "One side of the tyre stays on",
+       "picture": "✋",
+       "at": "b3"
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "o1",
+     "kind": "general",
+     "text": "A bicycle tube can be replaced with one side of the tyre still on the rim."
+    }
+   ]
+  },
+  {
+   "id": "cause",
+   "title": "Find what made the hole",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "Do not skip this. Something sharp may still be stuck in the tyre."
+    },
+    {
+     "id": "b2",
+     "say": "Run your fingers gently around the inside. Pull out any glass or thorn."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "look",
+     "type": "scene2d",
+     "params": {
+      "a": 2.6
+     },
+     "objects": [
+      {
+       "id": "tyre",
+       "kind": "circle",
+       "position": [
+        0,
+        0
+       ],
+       "radius": 2,
+       "color": "ink",
+       "label": "tyre"
+      },
+      {
+       "id": "rim",
+       "kind": "circle",
+       "position": [
+        0,
+        0
+       ],
+       "radius": 1.6,
+       "color": "muted",
+       "label": "rim"
+      },
+      {
+       "id": "thorn",
+       "kind": "picture",
+       "picture": "🌵",
+       "size": 0.6,
+       "position": [
+        -1.8,
+        0
+       ],
+       "label": "thorn"
+      },
+      {
+       "id": "finger",
+       "kind": "picture",
+       "picture": "👆",
+       "size": 0.7,
+       "position": [
+        "1.8*cos(a)",
+        "1.8*sin(a)"
+       ],
+       "label": "your finger",
+       "at": "b2"
+      }
+     ],
+     "steps": [
+      {
+       "at": "b2",
+       "params": {
+        "a": 3.14159
+       },
+       "seconds": 3
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "kind": "general",
+     "text": "A sharp object left in the tyre can puncture the new tube."
+    }
+   ]
+  },
+  {
+   "id": "on",
+   "title": "Put the new tube in",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "Pump a little air into the new tube, so it holds its round shape."
+    },
+    {
+     "id": "b2",
+     "say": "Push the valve through its hole in the rim. Tuck the tube inside the tyre."
+    },
+    {
+     "id": "b3",
+     "say": "Push the tyre edge back with your thumbs. Levers can pinch the tube."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "steps",
+     "type": "cards",
+     "numbered": true,
+     "items": [
+      {
+       "title": "A little air",
+       "picture": "🎈"
+      },
+      {
+       "title": "Valve first",
+       "text": "Then tuck in the rest",
+       "picture": "📍",
+       "at": "b2"
+      },
+      {
+       "title": "Thumbs, not levers",
+       "picture": "👍",
+       "at": "b3"
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "p1",
+     "kind": "general",
+     "text": "Using levers to refit a tyre can pinch and puncture the tube."
+    }
+   ]
+  },
+  {
+   "id": "done",
+   "title": "Check, pump, ride",
+   "layout": "focus",
+   "beats": [
+    {
+     "id": "b1",
+     "say": "Look around both sides. The black tube must not peek out anywhere."
+    },
+    {
+     "id": "b2",
+     "say": "Pump to the pressure printed on the tyre. Put the wheel back and close the brakes."
+    },
+    {
+     "id": "b3",
+     "say": "Spin the wheel and squeeze the brakes. If both work, you are done."
+    }
+   ],
+   "blocks": [
+    {
+     "id": "check",
+     "type": "list",
+     "items": [
+      {
+       "text": "No tube peeking out",
+       "at": "b1"
+      },
+      {
+       "text": "Pressure as printed on the tyre",
+       "at": "b2"
+      },
+      {
+       "text": "Wheel tight, brakes closed",
+       "at": "b2"
+      },
+      {
+       "text": "Spin it, brake it",
+       "at": "b3"
+      }
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "id": "d1",
+     "kind": "general",
+     "text": "The recommended pressure range is printed on the tyre side wall."
+    }
+   ]
+  }
+ ]
+}

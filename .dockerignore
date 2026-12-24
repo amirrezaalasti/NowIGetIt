@@ -16,3 +16,8 @@ agent-transcripts
 .env
 .env.local
 .env*.local
+dist
+public/studio
+media
+sampleVideo
+videos

@@ -71,8 +71,9 @@ export function issuerFrom(req: Request): string {
   return publicOriginFrom(req);
 }
 
-export function mcpResourceUrl(origin: string): string {
-  return `${origin.replace(/\/$/, "")}/api/mcp`;
+/** The whole connector, or one of its servers: /api/mcp/studio, /sources, /learn. */
+export function mcpResourceUrl(origin: string, server = ""): string {
+  return `${origin.replace(/\/$/, "")}/api/mcp${server ? `/${server}` : ""}`;
 }
 
 export function authorizationServerMetadata(origin: string) {
@@ -92,10 +93,10 @@ export function authorizationServerMetadata(origin: string) {
   };
 }
 
-export function protectedResourceMetadata(origin: string) {
+export function protectedResourceMetadata(origin: string, server = "") {
   const iss = origin.replace(/\/$/, "");
   return {
-    resource: mcpResourceUrl(iss),
+    resource: mcpResourceUrl(iss, server),
     authorization_servers: [iss],
     bearer_methods_supported: ["header"],
     scopes_supported: [MCP_OAUTH_SCOPE],
@@ -144,6 +145,11 @@ export function isAllowedRedirectUri(uri: string): boolean {
 
 export function resourcesMatch(a: string, b: string): boolean {
   return a.replace(/\/$/, "") === b.replace(/\/$/, "");
+}
+
+/** Signing in to the connector covers its servers; signing in to one server covers only that one. */
+export function resourceCovers(granted: string, wanted: string): boolean {
+  return resourcesMatch(granted, wanted) || wanted.startsWith(`${granted.replace(/\/$/, "")}/`);
 }
 
 /** HTTPS URL with a path — ChatGPT Apps send this as `client_id` (CIMD). */
@@ -458,7 +464,7 @@ export async function verifyAccessToken(
     const payload = await read(token);
     if (payload.typ !== ACCESS_TYP || typeof payload.sub !== "string") return null;
     const resource = typeof payload.resource === "string" ? payload.resource : "";
-    if (resource && !resourcesMatch(resource, expectedResource)) return null;
+    if (resource && !resourceCovers(resource, expectedResource)) return null;
     return {
       sub: payload.sub,
       email: typeof payload.email === "string" ? payload.email : null,

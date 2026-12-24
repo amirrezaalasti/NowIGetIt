@@ -1,0 +1,38 @@
+{
+  "version": 1, "title": "Why bread rises", "question": "What makes a flat lump of dough grow?", "takeaway": "Tiny living things eat sugar and blow bubbles that the dough traps.",
+  "level": "everyone", "theme": "playground",
+  "terms": [{ "term": "yeast", "meaning": "a tiny living fungus, sold as dry grains" }, { "term": "gluten", "meaning": "the stretchy net that forms in wet flour" }],
+  "scenes": [
+    { "id": "hook", "title": "Why does bread puff up?", "layout": "title",
+      "beats": [{ "id": "b1", "say": "You leave a flat lump of dough on the table. An hour later, it is twice the size." }, { "id": "b2", "say": "Nobody pumped it up. So who did?" }],
+      "blocks": [{ "id": "who", "type": "text", "style": "lead", "at": "b2", "text": "Someone is **blowing bubbles** in there." }] },
+    { "id": "eat", "title": "Yeast eats and burps", "layout": "wide-left",
+      "beats": [{ "id": "b1", "say": "The answer is yeast. It eats the sugar in the flour." }, { "id": "b2", "say": "Then it lets out gas, a bit like a burp." }, { "id": "b3", "say": "More food, more gas, more bubbles." }],
+      "blocks": [
+        { "id": "act", "type": "scene2d", "region": "left", "params": { "s": 0, "g": 0 },
+          "objects": [
+            { "id": "dough", "kind": "circle", "radius": "1.9 + 0.5*g", "position": [0, 0], "color": "hot", "label": "dough" },
+            { "id": "bug", "kind": "picture", "picture": "🦠", "size": 1.1, "position": [0, "0.05*sin(3*t)"], "label": "yeast" },
+            { "id": "sugar", "kind": "picture", "picture": "🍬", "size": 0.7, "position": ["-2.9 + 2.3*s", "0.6*s*(1-s)"], "label": "sugar", "until": "b2" },
+            { "id": "g1", "kind": "picture", "picture": "🫧", "size": "0.1 + 0.6*g", "position": ["0.7 + 0.4*g", "0.9*g"], "at": "b2" },
+            { "id": "g2", "kind": "picture", "picture": "🫧", "size": "0.1 + 0.5*g", "position": ["-0.8 - 0.3*g", "0.8*g"], "at": "b2" },
+            { "id": "g3", "kind": "picture", "picture": "🫧", "size": "0.1 + 0.55*g", "position": ["1.0*g", "-0.9*g"], "at": "b3" },
+            { "id": "push", "kind": "arrow", "position": [2.6, 0], "to": [3.6, 0], "color": "coral", "label": "it grows", "at": "b3" }
+          ],
+          "steps": [{ "at": "b1", "params": { "s": 1 }, "seconds": 3 }, { "at": "b2", "params": { "g": 0.6 }, "seconds": 2 }, { "at": "b3", "params": { "g": 1 }, "seconds": 2 }] },
+        { "id": "say", "type": "list", "region": "right", "items": [{ "text": "Eats **sugar**", "picture": "🍬" }, { "text": "Lets out **gas**", "picture": "💨", "at": "b2" }, { "text": "Dough **grows**", "picture": "🍞", "at": "b3" }] }
+      ], "claims": [{ "id": "c1", "kind": "general", "text": "Yeast turns sugar into carbon dioxide gas" }] },
+    { "id": "how", "title": "Try it at home", "layout": "focus",
+      "beats": [{ "id": "b1", "say": "Mix flour, warm water and yeast." }, { "id": "b2", "say": "Knead it. Pushing and folding builds gluten, which holds the gas in." }, { "id": "b3", "say": "Leave it somewhere warm for an hour." }, { "id": "b4", "say": "Then bake it. The heat sets the bubbles in place." }],
+      "blocks": [{ "id": "steps", "type": "cards", "numbered": true, "items": [
+        { "title": "Mix", "text": "Flour, warm water, yeast", "picture": "🥣" }, { "title": "Knead", "text": "Ten minutes, until it feels smooth", "picture": "👐", "color": "sky", "at": "b2" },
+        { "title": "Wait", "text": "One hour somewhere warm", "picture": "⏰", "color": "hot", "at": "b3" }, { "title": "Bake", "text": "Until it sounds hollow when tapped", "picture": "🍞", "color": "coral", "at": "b4" }],
+        "steps": [{ "at": "b2", "highlight": [2] }, { "at": "b3", "highlight": [3] }, { "at": "b4", "highlight": [4] }] }] },
+    { "id": "end", "title": "Most of a loaf is air", "layout": "split",
+      "beats": [{ "id": "b1", "say": "Cut a loaf open and look. Most of what you see is holes." }, { "id": "b2", "say": "Every hole is a bubble that yeast once blew." }],
+      "blocks": [
+        { "id": "air", "type": "stat", "region": "left", "value": 7, "of": 10, "picture": "🫧", "label": "parts of an airy loaf can be holes", "basis": "illustrative" },
+        { "id": "path", "type": "flow", "region": "right", "direction": "down", "at": "b2", "nodes": [{ "id": "s", "label": "Sugar", "picture": "🍬" }, { "id": "g", "label": "Gas", "picture": "🫧", "color": "sky" }, { "id": "b", "label": "Bread", "picture": "🍞", "color": "coral" }], "edges": [{ "from": "s", "to": "g", "label": "yeast" }, { "from": "g", "to": "b", "label": "heat" }] }
+      ] }
+  ]
+}

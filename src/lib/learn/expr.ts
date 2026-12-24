@@ -129,8 +129,6 @@ export function evalExpr(
       if (tok.v in CONSTS) return CONSTS[tok.v];
       throw new Error(`unknown name ${tok.v}`);
     }
-    if (tok.t === "op" && tok.v === "-") return -parsePrimary();
-    if (tok.t === "op" && tok.v === "+") return parsePrimary();
     if (tok.t === "lp") {
       const v = parseAdd();
       if (take()?.t !== "rp") throw new Error("missing )");
@@ -140,19 +138,25 @@ export function evalExpr(
   }
 
   function parsePow(): number {
-    let left = parsePrimary();
-    while (peek()?.t === "op" && peek().t === "op" && (peek() as { v: string }).v === "**") {
-      take();
-      left = Math.pow(left, parsePow());
-    }
-    return left;
+    const base = parsePrimary();
+    if (peek()?.t !== "op" || (peek() as { v: string }).v !== "**") return base;
+    take();
+    return Math.pow(base, parseUnary());
+  }
+
+  // A sign binds looser than a power, as on the server: -x**2 is -(x**2).
+  function parseUnary(): number {
+    const tok = peek();
+    if (tok?.t !== "op" || !"+-".includes(tok.v)) return parsePow();
+    take();
+    return tok.v === "-" ? -parseUnary() : parseUnary();
   }
 
   function parseMul(): number {
-    let left = parsePow();
+    let left = parseUnary();
     while (peek()?.t === "op" && (peek() as { v: string }).v && "*/".includes((peek() as { v: string }).v)) {
       const op = (take() as { v: string }).v;
-      const right = parsePow();
+      const right = parseUnary();
       left = op === "*" ? left * right : left / right;
     }
     return left;

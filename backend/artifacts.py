@@ -364,6 +364,8 @@ def job_kind(job_id: str, meta: Optional[dict[str, Any]] = None) -> str:
         kind = str(meta.get("kind") or "").strip()
         if kind:
             return kind
+    if job_id.startswith("vid_"):
+        return "studio"
     if job_id.startswith("doc_"):
         return "document"
     if job_id.startswith("src_"):

@@ -1,19 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import Image from "next/image";
+import type { ReactNode } from "react";
 import { BrandMark, BrandWordmark, Sparkle } from "@/components/BrandLogo";
 import { SampleExplainer } from "@/components/SampleExplainer";
-import { EXAMPLES, sampleUrl, type VideoExample } from "@/lib/examples/manifest";
-
-const CLIPS = EXAMPLES.filter((e): e is VideoExample => e.kind === "clip");
-const HERO_CLIP = CLIPS.find((c) => c.slug === "sine-is-a-height") ?? CLIPS[0];
+import { LiveSample } from "@/components/studio/LiveSample";
+import { LOOKS } from "@/components/studio/LookPicker";
+import { THEME_INFO } from "@/studio/themes";
 
 const MODES: { title: string; body: string; href: string; icon: ReactNode }[] = [
   {
     title: "Explainer video",
-    body: "Manim animation, cinematic shots, narration, and subtitles, from a 12-second GIF to a 3-minute lesson.",
-    href: "/examples#gradient-descent",
+    body: "Drawings, graphs, formulas, 3D models and narration, from half a minute to five, in wide, tall or square.",
+    href: "/examples",
     icon: <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM10 9v6l5-3z" />,
   },
   {
@@ -42,8 +42,8 @@ const MODES: { title: string; body: string; href: string; icon: ReactNode }[] = 
   },
   {
     title: "Paper to YouTube",
-    body: "Point it at a paper and get a full explainer, published to your channel when it's done.",
-    href: "/pipeline",
+    body: "Attach a paper. Statements are matched to a quote in it, and the finished video can go straight to your channel.",
+    href: "/",
     icon: <path d="M3.5 12c0-3 .3-4.6.9-5.3.6-.7 2.6-1.2 7.6-1.2s7 .5 7.6 1.2c.6.7.9 2.3.9 5.3s-.3 4.6-.9 5.3c-.6.7-2.6 1.2-7.6 1.2s-7-.5-7.6-1.2c-.6-.7-.9-2.3-.9-5.3zM10.5 9.5v5l4-2.5z" />,
   },
 ];
@@ -54,55 +54,18 @@ const STEPS: { title: string; body: string }[] = [
     body: "Describe the idea, or drop lecture notes, slides, or a paper and leave the prompt blank.",
   },
   {
-    title: "Approve the storyboard",
-    body: "Scenes and narration arrive first. Reorder, rewrite, pick a voice. Nothing renders until you say so.",
+    title: "Play the draft",
+    body: "It arrives as a video you can watch at once. No voice is recorded and nothing is rendered yet.",
   },
   {
-    title: "Animate and check",
-    body: "Each scene is written as Manim code, rendered, and reviewed frame by frame by a vision model.",
+    title: "Say what to change",
+    body: "“Make this simpler.” “Show it instead.” Or type over any word yourself. Only that part changes, and you can undo it.",
   },
   {
-    title: "Voice, render, retouch",
-    body: "Narration and subtitles are timed to the visuals. Pause on any frame, leave a note, and it fixes that scene.",
+    title: "Check, then export",
+    body: "Sums are calculated and quotes are looked up. Anything else is listed for you to confirm. The file is then made on your own device.",
   },
 ];
-
-/** Muted loop that only plays while on screen and never for reduced-motion users. */
-function LoopingClip({ src, poster, label }: { src: string; poster: string; label: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          video.play().catch(() => {});
-        } else {
-          video.pause();
-        }
-      },
-      { threshold: 0.25 },
-    );
-    observer.observe(video);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <video
-      ref={ref}
-      className="aspect-video w-full bg-[var(--surface-video)] object-cover"
-      src={src}
-      poster={poster}
-      muted
-      loop
-      playsInline
-      preload="none"
-      aria-label={label}
-    />
-  );
-}
 
 function SectionHeading({ eyebrow, title, children }: { eyebrow: string; title: ReactNode; children?: ReactNode }) {
   return (
@@ -131,8 +94,8 @@ export function Landing() {
             <span className="landing-clicks relative inline-block italic text-[var(--accent)]">clicks.</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-[var(--ink-muted)]">
-            Type a concept or drop a PDF. Now I Get It plans a storyboard, animates it, checks every
-            frame with a vision model, and narrates it. You approve the plan before anything renders.
+            Anything from a flat tyre to a research paper. Type it or attach a file, and get a video you
+            can play, change in plain words, and share. This one is live: pick a topic and a look.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Link
@@ -159,74 +122,26 @@ export function Landing() {
 
         <div className="animate-rise-delay relative mx-auto w-full max-w-lg lg:max-w-none">
           <BrandMark
-            size={150}
+            size={130}
             animated
-            className="absolute -right-2 -top-20 z-10 hidden sm:block lg:-right-8 lg:-top-24"
+            className="pointer-events-none absolute -right-2 -top-28 z-10 hidden sm:block lg:-right-6 lg:-top-32"
           />
-          <div className="landing-demo overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--bg-mid)] shadow-[0_40px_80px_-40px_rgba(0,0,0,0.6)]">
-            <div className="flex items-center gap-2 border-b border-[var(--line)] px-4 py-3">
-              <span className="h-2.5 w-2.5 rounded-full bg-[var(--line)]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[var(--line)]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[var(--line)]" />
-              <span className="ml-2 text-xs text-[var(--ink-muted)]">New explainer</span>
-            </div>
-            <div className="px-5 pb-5 pt-4">
-              <p className="text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">Prompt</p>
-              <p className="mt-2 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-4 py-3 text-[15px] leading-relaxed text-[var(--ink)]">
-                {HERO_CLIP.prompt}
-                <span className="landing-caret" aria-hidden />
-              </p>
-              <ol className="mt-4 flex flex-wrap gap-1.5 text-xs text-[var(--ink-muted)]">
-                {["Storyboard", "Manim", "Vision QA", "Render"].map((step) => (
-                  <li
-                    key={step}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] px-2.5 py-1"
-                  >
-                    <svg viewBox="0 0 16 16" className="h-3 w-3 text-[var(--accent)]" aria-hidden>
-                      <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-              <div className="mt-4 overflow-hidden rounded-xl border border-[var(--line)]">
-                <LoopingClip
-                  src={sampleUrl(HERO_CLIP.video)}
-                  poster={sampleUrl(HERO_CLIP.poster)}
-                  label={`${HERO_CLIP.title}, generated from the prompt above`}
-                />
-              </div>
-              <p className="mt-3 text-xs text-[var(--ink-muted)]">
-                Real output · {HERO_CLIP.title} · {HERO_CLIP.durationSeconds}s loop
-              </p>
-            </div>
-          </div>
+          <LiveSample />
         </div>
       </section>
 
-      {/* Showreel */}
+      {/* Looks */}
       <section className="border-y border-[var(--line)] bg-[var(--surface)] py-16 sm:py-20">
         <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-          <SectionHeading eyebrow="Showreel" title="Every frame here was written by a model.">
-            Each clip below came from a single chat: storyboard, Manim code, and render. Nothing was
-            hand-animated.
+          <SectionHeading eyebrow="Your taste" title="Nine looks, one click apart.">
+            Each has its own type, line and texture. Change it at any time; the words and the timing stay as they are.
           </SectionHeading>
-          <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {CLIPS.map((clip) => (
-              <li key={clip.slug}>
-                <Link
-                  href={`/examples#${clip.slug}`}
-                  className="group block overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--bg-deep)] transition hover:-translate-y-1 hover:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                >
-                  <LoopingClip src={sampleUrl(clip.video)} poster={sampleUrl(clip.poster)} label={clip.title} />
-                  <div className="px-4 py-3.5">
-                    <p className="text-[15px] font-semibold leading-snug text-[var(--ink)]">{clip.title}</p>
-                    <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                      {clip.durationSeconds}s loop ·{" "}
-                      <span className="text-[var(--accent)] transition group-hover:underline">See the prompt</span>
-                    </p>
-                  </div>
-                </Link>
+          <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
+            {LOOKS.map((look) => (
+              <li key={look}>
+                <Image src={`/looks/${look}.jpg`} alt="" width={640} height={360} unoptimized className="aspect-video w-full rounded-xl border border-[var(--line)] object-cover" />
+                <p className="mt-2.5 text-[15px] font-semibold text-[var(--ink)]">{THEME_INFO[look].label}</p>
+                <p className="text-sm leading-snug text-[var(--ink-muted)]">{THEME_INFO[look].mood.split(";")[0]}</p>
               </li>
             ))}
           </ul>
@@ -274,8 +189,8 @@ export function Landing() {
       {/* How it works */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
         <SectionHeading eyebrow="How it works" title={<>You stay the director.</>}>
-          An AI that animates is easy to demo and hard to trust. So every step is visible, and the
-          expensive part waits for your go-ahead.
+          You can see and change every word before a voice is recorded, and you can see which
+          statements were checked and how.
         </SectionHeading>
         <ol className="mt-12 grid gap-8 md:grid-cols-4 md:gap-6">
           {STEPS.map((step, i) => (
@@ -299,8 +214,8 @@ export function Landing() {
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
         <div className="grid items-center gap-10 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-10 lg:grid-cols-[0.8fr_1.2fr]">
           <SectionHeading eyebrow="It scales" title="From a 12-second loop to a full lecture.">
-            This 27-minute narrated walkthrough of building cooling demand was produced with the
-            same pipeline, scene by scene.
+            This 27-minute narrated walkthrough of building cooling demand was made with the first
+            version of Now I Get It, scene by scene.
           </SectionHeading>
           <SampleExplainer />
         </div>
@@ -310,22 +225,21 @@ export function Landing() {
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <SectionHeading eyebrow="In your chat" title="Already talking to ChatGPT, Claude, or Cursor?">
-            Add Now I Get It as a connector. Your assistant writes the storyboard and the Manim, we
-            render it, and the video lands in your Library. No API key to paste.
+            Add Now I Get It as a connector. Your assistant writes the video, we check it, draw it and
+            render it, and it lands in your Library. No API key to paste.
           </SectionHeading>
           <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-inset)] p-5 font-mono text-[13px] leading-relaxed text-[var(--ink)]">
             <p className="text-[var(--ink-muted)]">you →</p>
             <p className="mt-1">
-              Make a 60-second video that explains gradient descent on a parabola for undergrads. Show
-              me the storyboard first. Spoken audio, burned-in subtitles.
+              Make a one-minute video about why bread rises. My eight-year-old should understand it.
             </p>
             <p className="mt-4 text-[var(--ink-muted)]">assistant →</p>
             <p className="mt-1">
               <span className="text-[var(--accent)]">create_video</span> ·{" "}
-              <span className="text-[var(--accent)]">submit_scene_code</span> ×7 ·{" "}
+              <span className="text-[var(--accent)]">preview_video</span> ·{" "}
               <span className="text-[var(--accent)]">render_video</span>
             </p>
-            <p className="mt-1 text-[var(--ink-muted)]">✓ Gradient Descent: Walking Downhill (1:42), saved to Library</p>
+            <p className="mt-1 text-[var(--ink-muted)]">✓ Why bread rises (0:52), saved to your Library</p>
             <Link
               href="/connect"
               className="mt-5 inline-flex font-sans text-sm text-[var(--accent)] underline-offset-4 hover:underline"

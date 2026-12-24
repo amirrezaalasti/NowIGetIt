@@ -57,8 +57,14 @@ function formatAbsoluteDate(iso?: string | null): string {
   });
 }
 
+const isStudio = (job: Pick<JobSummary, "job_id" | "kind">) => job.kind === "studio" || job.job_id.startsWith("vid_");
+
 function jobStatusMeta(job: JobSummary): { label: string; tone: StatusTone } {
   const status = (job.status || "").toLowerCase();
+  if (isStudio(job)) {
+    if (status === "running") return { label: "Working", tone: "live" };
+    return job.has_final_video ? { label: "Ready", tone: "ready" } : { label: "Draft", tone: "muted" };
+  }
   if (job.has_result || status === "complete") {
     return { label: job.has_final_video ? "Ready" : "Complete", tone: "ready" };
   }
@@ -85,7 +91,8 @@ function jobHref(job: JobSummary): string {
   if (kind === "document" || id.startsWith("doc_")) {
     return `/understand?doc=${encodeURIComponent(id)}`;
   }
-  return `/?job=${encodeURIComponent(id)}`;
+  if (isStudio(job)) return `/studio/${encodeURIComponent(id)}`;
+  return `/classic?job=${encodeURIComponent(id)}`;
 }
 
 function kindLabel(job: JobSummary): string | null {
@@ -100,7 +107,7 @@ function kindLabel(job: JobSummary): string | null {
           : job.job_id.startsWith("doc_")
             ? "document"
             : "");
-  if (!kind || kind === "video") return null;
+  if (!kind || kind === "video" || kind === "studio") return null;
   if (kind === "interactive") return "lab";
   if (kind === "paper_pipeline") return "paper";
   return kind;
@@ -1020,7 +1027,7 @@ export function DebugInspector({ activeJobId, live = false }: Props) {
                   <li key={j.job_id}>
                     <button
                       type="button"
-                      onClick={() => selectJob(j.job_id)}
+                      onClick={() => (isStudio(j) ? router.push(jobHref(j)) : selectJob(j.job_id))}
                       aria-current={active ? "true" : undefined}
                       className={`group w-full rounded-xl px-3 py-3 text-left transition ${
                         active
@@ -1216,10 +1223,10 @@ export function DebugInspector({ activeJobId, live = false }: Props) {
                         ? " — this explanation is still in progress."
                         : "."}
                     <Link
-                      href={`/?job=${encodeURIComponent(job.job_id)}`}
+                      href={jobHref({ job_id: job.job_id, kind: selectedSummary?.kind || (typeof job.meta?.kind === "string" ? job.meta.kind : undefined) })}
                       className="mt-2 block text-[var(--accent)] underline-offset-4 hover:underline"
                     >
-                      Resume in Create
+                      Open
                     </Link>
                   </div>
                 )

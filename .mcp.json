@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "nowigetit-studio": {
+      "command": "node",
+      "args": ["scripts/mcp.mjs"]
+    }
+  }
+}
