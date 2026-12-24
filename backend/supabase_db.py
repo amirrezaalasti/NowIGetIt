@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any, Optional
 
-from backend.config import get_settings
+from backend.config import get_settings, keeps_nothing
 
 logger = logging.getLogger(__name__)
 
@@ -118,24 +118,40 @@ def get_user_usage(user_id: str) -> Optional[dict[str, Any]]:
 
 def get_user_openrouter_key(user_id: str) -> Optional[str]:
     """Prefer local/mongo store; Supabase mode falls back to local for BYOK."""
+    if keeps_nothing():
+        from backend.user_settings import get_provider_secret
+
+        return (get_provider_secret(user_id, "openrouter") or (None,))[0]
     from backend.local_db import get_user_openrouter_key as local_get
 
     return local_get(user_id)
 
 
 def user_has_openrouter_key(user_id: str) -> bool:
+    if keeps_nothing():
+        return bool(get_user_openrouter_key(user_id))
     from backend.local_db import user_has_openrouter_key as local_has
 
     return bool(local_has(user_id))
 
 
 def set_user_openrouter_key(user_id: str, api_key: str) -> dict[str, Any]:
+    if keeps_nothing():
+        from backend.user_settings import save_provider_key
+
+        save_provider_key(user_id, "openrouter", api_key)
+        return openrouter_key_status(user_id)
     from backend.local_db import set_user_openrouter_key as local_set
 
     return local_set(user_id, api_key)
 
 
 def clear_user_openrouter_key(user_id: str) -> dict[str, Any]:
+    if keeps_nothing():
+        from backend.user_settings import delete_provider_key
+
+        delete_provider_key(user_id, "openrouter")
+        return openrouter_key_status(user_id)
     from backend.local_db import clear_user_openrouter_key as local_clear
 
     return local_clear(user_id)

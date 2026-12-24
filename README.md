@@ -16,6 +16,8 @@
 
 Now I Get It turns a question into an explainer video that anyone can follow, whether the topic is a flat tyre or gradient descent. It also makes podcasts, quizzes and interactive labs, and turns documents into study slides. Use it in the browser, from ChatGPT, Claude or Cursor, or as a local tool for a coding agent.
 
+Try it at **[nowigetit.vercel.app](https://nowigetit.vercel.app)**. You can edit and export a sample video there without signing in. Videos are drawn, exported and kept [on your own device](#public-site).
+
 | I want to… | Go here |
 |---|---|
 | Make a video in the browser | [Getting started](#getting-started) |
@@ -24,6 +26,7 @@ Now I Get It turns a question into an explainer video that anyone can follow, wh
 | Make videos on my own machine with a coding agent | [Local server](#local) |
 | Make a podcast, quiz or lab | [Learn](#learn) |
 | Study a PDF or slide deck | [Understand](#understand) |
+| Know what the public site can do | [Public site](#public-site) |
 | Deploy it | [Deploy](#deploy) |
 | Open videos from the first generator | [First generator](#classic) |
 
@@ -81,7 +84,7 @@ Your assistant writes the video and the server checks it. You watch, edit and ex
 | `/api/mcp/learn` | Podcasts, quizzes, labs |
 | `/api/mcp/classic` | Videos from the first generator |
 
-Production: `https://nowigetit.vercel.app/api/mcp`
+Production: `https://nowigetit.vercel.app/api/mcp`. The [public site](#public-site) has this address only, with the video tools. A video waits there for up to a week; when you open its link, your browser saves it on your device.
 
 Try asking:
 
@@ -107,7 +110,7 @@ Open my mortgage video, make the second scene simpler, and give it the chalkboar
 | `edit_video` | Small changes: one line, one block, one scene, the look |
 | `get_video` / `list_videos` | Read a video, or find one |
 | `preview_video` | Pictures of chosen scenes, and what does not fit |
-| `attach_sources` / `find_quote` | Base a video on documents, and find exact quotes |
+| `attach_sources` / `find_quote` | Base a video on documents, and find exact quotes (`attach_source` on the public site) |
 | `add_picture` | Use a picture from a public link |
 | `confirm_facts` | Record what the person confirmed |
 | `voice_video` / `render_video` | Record the voice; export MP4 and captions (on the public site, a link to export in the browser) |
@@ -165,15 +168,15 @@ At **`/learn`**: a two-voice **podcast** with chapters and a transcript, a **qui
 
 ## Understand <a id="understand"></a>
 
-At **`/understand`**: [Docling](https://github.com/docling-project/docling) turns a PDF, PPTX or DOCX into slides. Click any part for an explanation, a quiz question, or what a figure shows.
+Only on your own server. At **`/understand`**: [Docling](https://github.com/docling-project/docling) turns a PDF, PPTX or DOCX into slides. Click any part for an explanation, a quiz question, or what a figure shows.
 
 ## Your own keys <a id="byok"></a>
 
-At **`/settings`**: OpenRouter, OpenAI, Gemini, Anthropic, Groq, DeepSeek, Mistral, xAI, Together, Fireworks, or any OpenAI-compatible host. Keys are encrypted at rest. Pick one provider for writing and one for voice. Your own key does not count against the shared monthly quota.
+At **`/settings`**: OpenRouter, OpenAI, Gemini, Anthropic, Groq, DeepSeek, Mistral, xAI, Together, Fireworks, or any OpenAI-compatible host. Keys are encrypted. Your own server stores them; the public site keeps them in a cookie in your browser and stores no copy. Pick one provider for writing and one for voice. Your own key does not count against the shared monthly quota.
 
 ## YouTube
 
-Connect a channel in Settings, then choose **Publish to YouTube** in the export window. In Google Cloud, enable **YouTube Data API v3** and add `{origin}/api/youtube/callback` to the OAuth client used for login.
+Only on your own server. Connect a channel in Settings, then choose **Publish to YouTube** in the export window. In Google Cloud, enable **YouTube Data API v3** and add `{origin}/api/youtube/callback` to the OAuth client used for login.
 
 ---
 
@@ -251,7 +254,7 @@ api/index.py           FastAPI entry
 
 ### Studio API
 
-Needs `Authorization: Bearer <token>` from `GET /api/auth/api-token`. File links also accept `?access_token=`.
+For your own server; the public site has only `/api/studio/options`, `/api/studio/health` and the three `/api/studio/device/…` calls. Needs `Authorization: Bearer <token>` from `GET /api/auth/api-token`. File links also accept `?access_token=`.
 
 | Method | Path | |
 |---|---|---|
@@ -267,30 +270,44 @@ Needs `Authorization: Bearer <token>` from `GET /api/auth/api-token`. File links
 
 `/examples` needs no sign-in. The live samples are the documents in `src/studio/examples`. The recorded ones are listed in `src/lib/examples/manifest.ts`.
 
-**Media.** Videos are Git LFS files under `sampleVideo/`; `npm run dev` copies them into `public/samples/` (gitignored). Posters, the GIF, and any audio live in `public/samples/` directly. Hosted deploys exclude `*.mp4` from the build, so upload the four small MP4s somewhere public and set `NEXT_PUBLIC_SAMPLES_BASE_URL` (same pattern as `NEXT_PUBLIC_SAMPLE_VIDEO_URL` for the home-page sample).
+**Media.** The short clips, posters, GIFs and audio are in `public/samples/` and are deployed with the site. The two-minute recording on the home page is a 120 MB Git LFS file in `sampleVideo/`, which `npm run dev` copies into place. It is not deployed: set `NEXT_PUBLIC_SAMPLE_VIDEO_URL` to a copy hosted elsewhere, or the page leaves that section out.
 
 ---
 
 ## Deploy <a id="deploy"></a>
 
-**The public site runs on Vercel, and pushing to `main` deploys it.** Vercel writes and checks documents, calls the models, and stores projects. It never draws a video: the preview and the MP4 are made in the visitor's browser, so there is no rendering to pay for.
+**The public site runs on Vercel, and pushing to `main` deploys it.** It needs no database, no file storage and no rendering server.
 
-| | Where it lives on Vercel |
+### What runs where on the public site <a id="public-site"></a>
+
+| | Where |
 |---|---|
-| Projects, history, chat | A row in Supabase |
-| Voice recordings and pictures | The private Supabase bucket `studio`, created on first use |
-| Drafts, changes and voice | Run inside a request of up to 300 seconds, which the open page makes |
-| Checks | `/api/studio-engine`, which only answers requests signed with `AUTH_SECRET` |
+| Playing, checking, editing, undo | The visitor's browser |
+| Drawing and encoding the MP4 | The visitor's browser |
+| Reading attached PDF, Word, PowerPoint and text files | The visitor's browser |
+| Videos, voice recordings, pictures, lessons | The visitor's browser (IndexedDB). "Save a copy" in the library makes a file to keep or move |
+| Writing a draft, a change in plain words, a voice | A request to Vercel, which passes it to the model and stores nothing |
+| Videos sent by a chat app | Vercel's runtime cache, for a week at most |
 
-Set `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `OPENROUTER_API_KEY`.
+So clearing the browser's data deletes a visitor's videos, and a video does not appear on their other devices by itself.
 
-**What needs a browser that can encode video:** exporting, in a current Chrome, Edge, Safari or Firefox. Publishing to YouTube from the export window needs a file on the server, so it only works where the server draws.
+Exporting needs a current Chrome, Edge, Safari or Firefox. Understand, publishing to YouTube and the first generator need a server that keeps files, so the public site shows a note in their place.
 
-The browser export uses [Mediabunny](https://mediabunny.dev) and its AAC encoder (both MPL-2.0).
+### Settings on Vercel
 
-**Running it on your own computer or server** also draws on that machine, if Node.js, Chromium and `ffmpeg` are there. `Dockerfile.app` has all three; give it at least 2 GB of memory and keep `ARTIFACTS_ROOT` on a volume.
+Set `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `OPENROUTER_API_KEY`. The on-device mode turns itself on there. To try it locally, set `NEXT_PUBLIC_STUDIO_ON_DEVICE=1` when you build the site and `STUDIO_ON_DEVICE=1` for the API.
+
+**Limit what the shared key can spend.** Each person may make 20 drafts, 120 changes and 800 voice lines a day with it, but that is counted by each running copy of the server and starts again when Vercel replaces one. Set a credit limit on the key itself at OpenRouter. People who add their own key are not limited.
+
+`GET /api/studio/health` needs no sign-in and says whether the checks run and whether the shared key works.
+
+### Your own computer or server
+
+Here projects are files and rows on the server, which also draws videos if it has Node.js, Chromium and `ffmpeg`. `Dockerfile.app` has all three; give it at least 2 GB of memory and keep `ARTIFACTS_ROOT` on a volume.
 
 Optional services: `Dockerfile.docling` for Understand (`DOCLING_WORKER_URL`), and `Dockerfile` for Manim (`RENDER_WORKER_URL`), which only the first generator needs.
+
+The browser export uses [Mediabunny](https://mediabunny.dev) and its AAC encoder (both MPL-2.0).
 
 ---
 

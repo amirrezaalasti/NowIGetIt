@@ -52,7 +52,7 @@ Order of work
 3. create_video with the whole document. Fix every error it returns with edit_video, which takes small changes; do not resend the document.
 4. preview_video and look at the pictures. Fix what is cramped, empty or unclear.
 5. Tell the user about facts marked "needs a person". Call confirm_facts only for the ones they say are right. Correct or remove the rest.
-6. voice_video if they want narration, then render_video. On the hosted server the user makes the file in their browser; render_video gives you the link to pass on.
+6. voice_video if they want narration, then render_video. On the hosted server the user records the voice and makes the file in their browser; render_video gives you the link to pass on.
 For a change after rendering, edit and render again: scenes you did not touch are reused.`;
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -171,7 +171,12 @@ export function registerStudio(server: Pick<McpServer, "registerTool">, backend:
 
   tool("confirm_facts", "Confirm facts", "Record that the user told you these facts are right. Never call it on your own judgement: ask, wait for the answer, then list only the ones they approved.", z.object({ id: Id, facts: z.array(z.object({ scene: z.string(), claim: z.string() })).min(1).max(30), user_said: z.string().min(2).max(300).describe("the user's own words") }), {}, async ({ id, facts }) => state(await backend.edit(id, facts.map((f) => ({ op: "confirm_claim" as const, scene: f.scene, claim: f.claim, confirmed: true })))));
 
-  tool("voice_video", "Record voice", "Record the narration. Only new or changed lines are recorded. Pictures then follow the real speech.", z.object({ id: Id, voice: z.string().max(64).optional().describe("leave out to keep the current voice") }), {}, async ({ id, voice }) => state(await backend.speak(id, voice)));
+  tool("voice_video", "Record voice", "Record the narration. Only new or changed lines are recorded. Pictures then follow the real speech.", z.object({ id: Id, voice: z.string().max(64).optional().describe("leave out to keep the current voice") }), {}, async ({ id, voice }) => {
+    const v = await backend.speak(id, voice);
+    const out = state(v);
+    if (v.onDevice) out.content.push(text(`The voice is recorded on the user's page: ask them to open ${v.open ?? "the video"} and press Record voice.`));
+    return out;
+  });
 
   tool("render_video", "Render video", "Make the MP4, captions file and poster. Scenes that did not change are reused. Use 480p for a draft.", z.object({ id: Id, resolution: z.enum(["480p", "720p", "1080p"]).default("1080p") }), { again: true }, async ({ id, resolution }) => {
     const v = await backend.render(id, resolution);

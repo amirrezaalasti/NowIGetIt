@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { DebugInspector } from "@/components/DebugInspector";
+import { DeviceLibrary } from "@/components/studio/Library";
+import { ON_DEVICE } from "@/lib/where";
 
 function LibraryFallback() {
   return (
@@ -27,9 +29,13 @@ export default function LibraryPage() {
       <div className="pointer-events-none absolute inset-0 grid-haze" aria-hidden />
       <AppHeader />
       <div className="relative z-10 flex flex-1 flex-col pt-8">
-        <Suspense fallback={<LibraryFallback />}>
-          <DebugInspector activeJobId={null} />
-        </Suspense>
+        {ON_DEVICE ? (
+          <DeviceLibrary />
+        ) : (
+          <Suspense fallback={<LibraryFallback />}>
+            <DebugInspector activeJobId={null} />
+          </Suspense>
+        )}
       </div>
     </main>
   );

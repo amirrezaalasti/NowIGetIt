@@ -199,10 +199,15 @@ def prepare_generation_prompt(
     source_ids: Optional[list[str]] = None,
     *,
     user_id: Optional[str] = None,
+    attached: Optional[list[tuple[str, str]]] = None,
 ) -> tuple[str, str, list[str]]:
-    """Return (teaching_prompt, display_prompt, filenames)."""
+    """Return (teaching_prompt, display_prompt, filenames). `attached`: (title, text) sent along."""
     ids = clean_source_ids(source_ids)
     prompt = (prompt or "").strip()
+    if attached:
+        names = [title for title, _ in attached]
+        text = "\n\n".join(f"--- {title} ---\n{text}" for title, text in attached)[:SOURCE_CAP]
+        return compose_learner_prompt(prompt, text, filenames=names), job_prompt_label(prompt, names), names
     if not ids:
         if not prompt:
             raise ValueError("Provide a prompt or attach a file")

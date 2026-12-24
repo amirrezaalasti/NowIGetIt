@@ -18,10 +18,20 @@ class LearnKind(str, Enum):
     interactive = "interactive"
 
 
+class AttachedText(BaseModel):
+    """A file the browser has read itself."""
+
+    title: str = Field(max_length=200)
+    text: str = Field(max_length=80_000)
+
+
 class LearnGenerateRequest(BaseModel):
     kind: LearnKind
     prompt: str = Field(default="", max_length=8000)
     source_doc_ids: list[str] = Field(default_factory=list, max_length=6)
+    attached: list[AttachedText] = Field(default_factory=list, max_length=6)
+    #: False when the page records the voices line by line and keeps the sound.
+    record: bool = True
     audience: str = Field(default="general", pattern="^(hs|undergrad|general)$")
     language: str = Field(default=DEFAULT_LANGUAGE, max_length=16)
     length_preset: str = Field(default="standard", pattern="^(short|standard|deep)$")
@@ -58,7 +68,7 @@ class LearnGenerateRequest(BaseModel):
 
     @model_validator(mode="after")
     def _prompt_or_source(self) -> "LearnGenerateRequest":
-        if not (self.prompt or "").strip() and not self.source_doc_ids:
+        if not (self.prompt or "").strip() and not self.source_doc_ids and not self.attached:
             raise ValueError("Provide a prompt or attach a file")
         return self
 

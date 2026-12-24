@@ -15,11 +15,11 @@ from typing import Any, Optional
 from backend import job_runner
 from backend import supabase_db as db
 from backend.auth import AuthUser
-from backend.config import get_settings, set_settings_override
+from backend.config import Settings, get_settings, set_settings_override
 from backend.documents.source import clean_source_ids, load_source_text
 from backend.llm import OpenRouterClient
 from backend.pipeline.tts import synthesize_narration
-from backend.studio import author, engine, remote
+from backend.studio import author, engine
 from backend.studio import projects as p
 from backend.tts_voices import normalize_tts_voice
 
@@ -56,28 +56,9 @@ def _start(pid: str, user: AuthUser, kind: str, message: str, **args: Any) -> No
     """One piece of work per project at a time; the editor shows its progress."""
     if p.current_work(pid):
         raise Busy(BUSY)
-    if remote.active():
-        p.queue_work(pid, kind, message, args)
-        return
     p.set_work(pid, kind, message)
     if not job_runner.start_job(pid, lambda: _run(pid, user, kind, args)):
         raise Busy(BUSY)
-
-
-def work(pid: str, user: AuthUser) -> None:
-    """Carries out waiting work inside this request, on hosts that stop after each answer."""
-    if not remote.active():
-        return
-    job = p.claim_work(pid)
-    if not job:
-        return
-    error: Optional[str] = None
-    try:
-        _run(pid, user, str(job["kind"]), dict(job.get("args") or {}))
-    except Exception as exc:  # noqa: BLE001 - shown to the user, already logged
-        error = str(exc)
-    finally:
-        p.end_work(pid, error)
 
 
 def _sources(ids: list[str], user_id: str) -> dict[str, dict[str, str]]:
@@ -130,7 +111,7 @@ def _write(pid: str, user: AuthUser) -> None:
 
 def _tell(pid: str, kind: str, message: str, done: int = 0, total: int = 0) -> None:
     p.set_work(pid, kind, message, done, total)
-    if p.stopped(pid):
+    if job_runner.is_cancelled(pid):
         raise engine.Cancelled("Stopped.")
 
 
@@ -195,7 +176,22 @@ def _change(pid: str, user: AuthUser, instruction: str, scene: Optional[str], re
     p.say(pid, "assistant", reply)
 
 
-def _seconds(path: Path) -> float:
+def speak(text: str, out: Path, voice: str, settings: Settings) -> Path:
+    """Records one line, trying again when the service stumbles."""
+    for attempt in (1, 2, 3):
+        try:
+            path, skipped = synthesize_narration(text, out, settings=settings, voice=voice)
+            break
+        except Exception:
+            if attempt == 3:
+                raise
+            time.sleep(attempt * 1.5)
+    if skipped or not path:
+        raise RuntimeError("The voice service returned nothing. Check your key in Settings.")
+    return Path(path)
+
+
+def seconds_of(path: Path) -> float:
     try:
         with wave.open(str(path), "rb") as sound:
             length = sound.getnframes() / sound.getframerate()
@@ -239,27 +235,18 @@ def _record(pid: str, user: AuthUser, voice: str) -> None:
     settings = get_settings()
 
     def one(text: str) -> tuple[str, dict[str, Any]]:
-        if p.stopped(pid):
+        if job_runner.is_cancelled(pid):
             raise engine.Cancelled("Stopped.")
         key = p.line_key(voice, text)
-        for attempt in (1, 2, 3):
-            try:
-                path, skipped = synthesize_narration(text, folder / f"{key}.wav", settings=settings, voice=voice)
-                break
-            except Exception:
-                if attempt == 3:
-                    raise
-                time.sleep(attempt * 1.5)
-        if skipped or not path:
-            raise RuntimeError("The voice service returned nothing. Check your key in Settings.")
-        return key, {"path": Path(path).name, "seconds": _seconds(Path(path)), "text": text, "voice": voice}
+        path = speak(text, folder / f"{key}.wav", voice, settings)
+        return key, {"path": path.name, "seconds": seconds_of(path), "text": text, "voice": voice}
 
     done = 0
     spoken = 0
     try:
         with ThreadPoolExecutor(max_workers=4) as pool:
             for key, rec in pool.map(one, missing):
-                p.add_recording(pid, key, folder / rec["path"], rec)
+                p.add_recording(pid, key, rec)
                 done += 1
                 spoken += len(rec["text"])
                 _tell(pid, "voice", f"Recorded {done} of {len(missing)} lines", done, len(missing))
@@ -306,7 +293,7 @@ def _render(pid: str, user: AuthUser, resolution: str, with_voice: bool) -> None
 
 
 def stop(pid: str) -> None:
-    p.ask_to_stop(pid)
+    job_runner.cancel_job(pid)
 
 
 def preview(pid: str, user: AuthUser, *, scenes: list[str], at: list[float]) -> dict[str, Any]:

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Copy LFS-tracked sample media from sampleVideo/ into public/samples/ so
-# Next.js can serve it locally. public/samples/*.mp4 is gitignored on purpose;
-# hosted deploys point NEXT_PUBLIC_SAMPLES_BASE_URL at a CDN instead.
+# Next.js can serve it. The short clips are also committed in public/samples and
+# deployed with the site; only the long home-page recording stays out of git.
 set -eu
 
 mkdir -p public/samples

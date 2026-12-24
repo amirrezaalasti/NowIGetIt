@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import { getApiToken } from "@/lib/api";
-import { clock, pictureOf, withToken, type StudioVideo } from "@/lib/studio";
+import { clock, linker, pictureOf, type StudioVideo } from "@/lib/studio";
 import type { VideoSpec } from "@/studio/spec";
 import type { Timeline } from "@/studio/timeline";
 import { Button, Icon, Note } from "./ui";
@@ -80,9 +79,8 @@ export function Stage({ ref, spec, video, onTime }: { ref?: Ref<StageHandle>; sp
     const t = back && back[1] + (still ? back[2] - 0.35 : Math.min(place.current!.into, back[2] - 0.35));
     if (back && still) playFrom.current = back[1];
     const data = JSON.parse(picture) as { spec: VideoSpec; lines: StudioVideo["voice"]["lines"]; pictures: Record<string, string> };
-    void getApiToken().then((token) => {
+    void linker().then((link) => {
       if (gone) return;
-      const link = (path: string) => withToken(path, token);
       const each = <T,>(from: Record<string, T>, f: (v: T) => string | number) => Object.fromEntries(Object.entries(from).map(([k, v]) => [k, f(v)]));
       send({ kind: "load", spec: data.spec, voice: each(data.lines, (l) => l.seconds), audio: each(data.lines, (l) => link(l.url)), assets: each(data.pictures, link), t });
     });
@@ -166,8 +164,8 @@ export function FitCheck({ spec, pictures, onFit }: { spec: VideoSpec; pictures:
   useEffect(() => {
     if (!ready) return;
     const later = setTimeout(() => {
-      void getApiToken().then((token) => {
-        const assets = Object.fromEntries(Object.entries(pictures).map(([k, v]) => [k, withToken(v, token)]));
+      void linker().then((link) => {
+        const assets = Object.fromEntries(Object.entries(pictures).map(([k, v]) => [k, link(v)]));
         frame.current?.contentWindow?.postMessage({ studio: true, kind: "load", spec, assets }, location.origin);
       });
     }, 900);

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 import { UsageMeter } from "@/components/UsageMeter";
+import { ON_DEVICE } from "@/lib/where";
 import { OpenRouterKeyPanel } from "@/components/OpenRouterKeyPanel";
 
 /** Account menu for signed-in users. Sign-in CTA lives in the generator / login. */
@@ -89,7 +90,7 @@ export function UserMenu() {
           </div>
 
           <div className="px-3 py-3">
-            <UsageMeter variant="menu" />
+            {ON_DEVICE ? <p className="text-xs leading-relaxed text-[var(--ink-muted)]">Your videos are kept in this browser, not on our server.</p> : <UsageMeter variant="menu" />}
           </div>
 
           <OpenRouterKeyPanel />

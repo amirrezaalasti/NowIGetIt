@@ -1,5 +1,6 @@
 import { auth, signIn } from "@/auth";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ON_DEVICE } from "@/lib/where";
 import { redirect } from "next/navigation";
 
 function googleConfigured(): boolean {
@@ -32,7 +33,7 @@ export default async function LoginPage({
       <div className="relative z-10 flex w-full max-w-md flex-col items-center text-center">
         <BrandLogo size="lg" />
         <h1 className="mt-5 text-lg text-[var(--ink-muted)]">
-          Sign in to save and revisit your explanations.
+          {ON_DEVICE ? "Sign in to have videos written and read aloud for you." : "Sign in to save and revisit your explanations."}
         </h1>
 
         {ready ? (

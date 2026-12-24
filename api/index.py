@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import mimetypes
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -12,7 +13,7 @@ from typing import Optional
 
 from fastapi import Body, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 # Ensure repo root is importable (backend package)
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,7 +22,7 @@ if str(ROOT) not in sys.path:
 
 from backend import artifacts as store
 from backend import supabase_db as db
-from backend.config import get_settings, settings_for_user
+from backend.config import get_settings, keeps_nothing, settings_for_user
 from backend.auth import AuthUser, CurrentUser, MediaUser, auth_is_configured
 from backend import job_runner
 from backend.languages import languages_for_api
@@ -74,6 +75,7 @@ from backend.learn.schemas import (
     QuizGradeRequest,
 )
 from backend.studio.api import router as studio_router
+from backend.studio.device import count
 from backend.schemas import (
     ContinueRequest,
     GenerateRequest,
@@ -138,6 +140,8 @@ def _reserve_generation(user_id: str) -> None:
 
     if using_own_llm_key(user_id):
         return
+    if keeps_nothing():
+        count(user_id, "write")
     settings = get_settings()
     db.reserve_generation(
         user_id,
@@ -168,19 +172,31 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Seconds"],
 )
 
 
 app.include_router(studio_router)
+
+#: All that the public site needs. The rest works with files on the server, which
+#: it does not keep, so answering would only spend the shared key for nothing.
+PUBLIC = re.compile(r"/(api/(health|me(/.*)?|studio/(options|health|device/(write|change|say))|learn/generate(/stream)?))?")
 
 
 @app.middleware("http")
 async def _reset_byok_settings(request, call_next):
     """Do not leak one user's BYOK overlay onto the next request on this worker."""
     from backend.config import set_settings_override
+    from backend.user_settings import Carried, open_carried
 
+    if keeps_nothing() and not PUBLIC.fullmatch(request.url.path):
+        return JSONResponse({"detail": "This works only on your own server."}, status_code=404)
     set_settings_override(None)
-    return await call_next(request)
+    box = open_carried(request.cookies.get(Carried.COOKIE))
+    response = await call_next(request)
+    if box and box.new:
+        response.set_cookie(Carried.COOKIE, box.new, max_age=400 * 86_400, path="/api", secure=bool(os.getenv("VERCEL")), httponly=True, samesite="lax")
+    return response
 
 
 def _require_job_owner(job_id: str, user_id: str) -> None:

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { CopyLine } from "@/components/CopyLine";
 import { googleAuthConfigured } from "@/lib/mcp/oauth";
+import { ON_DEVICE } from "@/lib/where";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Connect your chat app — Now I Get It" };
@@ -18,8 +19,8 @@ async function siteUrl(): Promise<string> {
 const ASKS = [
   "Make a one-minute video about why bread rises. My eight-year-old should understand it.",
   "Explain this paper in two minutes for my students, and only use statements that are in it.",
-  "Open my mortgage video, make the second scene simpler, and give it the chalkboard look.",
-  "Make a tall version of my last video for Shorts.",
+  "Make the second scene simpler, and give the video the chalkboard look.",
+  "Now make a tall version of it for Shorts.",
 ];
 const PARTS = [
   { path: "/studio", name: "Videos", what: "Write, check, preview, voice and export videos." },
@@ -58,7 +59,9 @@ export default async function ConnectPage() {
       <div className="relative z-10 mx-auto w-full max-w-2xl px-5 pb-24 pt-12 sm:px-6">
         <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold leading-tight tracking-[-0.03em] text-[var(--ink)]">Make videos from the chat app you already use</h1>
         <p className="mt-4 text-lg leading-relaxed text-[var(--ink-muted)]">
-          Your assistant writes the video. We check it, draw it and save it to your library, where you can keep editing. There is no key to paste, and the writing is covered by your chat plan.
+          {ON_DEVICE
+            ? "Your assistant writes the video, we check it, and you get a link. Open it, and the video is saved in your browser, where you can watch, edit, add a voice and export it. There is no key to paste, and the writing is covered by your chat plan."
+            : "Your assistant writes the video. We check it, draw it and save it to your library, where you can keep editing. There is no key to paste, and the writing is covered by your chat plan."}
         </p>
 
         <div className="mt-8">
@@ -111,20 +114,26 @@ export default async function ConnectPage() {
           </ul>
         </Section>
 
-        <Section title="Only need part of it?">
-          <p>The address above has every current tool. Each part also has its own address, which leaves your assistant more room for the conversation.</p>
-          <dl className="flex flex-col gap-4">
-            {PARTS.map((p) => (
-              <div key={p.path}>
-                <dt className="font-semibold text-[var(--ink)]">{p.name}</dt>
-                <dd className="mt-0.5 text-[15px]">{p.what}</dd>
-                <dd className="mt-1.5">
-                  <CopyLine text={url + p.path} label={`the address for ${p.name.toLowerCase()}`} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Section>
+        {ON_DEVICE ? (
+          <Section title="Good to know">
+            <p>A link works for a week. Opening it once saves the video on that device for good. If you ask for more changes in the chat, open the link again to get them; undo brings your version back.</p>
+          </Section>
+        ) : (
+          <Section title="Only need part of it?">
+            <p>The address above has every current tool. Each part also has its own address, which leaves your assistant more room for the conversation.</p>
+            <dl className="flex flex-col gap-4">
+              {PARTS.map((p) => (
+                <div key={p.path}>
+                  <dt className="font-semibold text-[var(--ink)]">{p.name}</dt>
+                  <dd className="mt-0.5 text-[15px]">{p.what}</dd>
+                  <dd className="mt-1.5">
+                    <CopyLine text={url + p.path} label={`the address for ${p.name.toLowerCase()}`} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
+        )}
       </div>
     </main>
   );

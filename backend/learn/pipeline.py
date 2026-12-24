@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import queue
+import shutil
 import threading
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator, Optional
 
 from backend import artifacts as base
 from backend import supabase_db as db
+from backend.config import keeps_nothing
 from backend.documents.source import prepare_generation_prompt
 from backend.learn import store
 from backend.learn.interactive import apply_progress, generate_interactive_lesson
@@ -61,17 +63,23 @@ def run_learn(
         request.prompt,
         request.source_doc_ids,
         user_id=user_id,
+        attached=[(a.title, a.text) for a in request.attached],
     )
     item_id = store.new_id(request.kind.value)
-    settings = {**request.model_dump(), "source_filenames": source_names}
+    settings = {**request.model_dump(exclude={"attached"}), "source_filenames": source_names}
+    # On the public site the browser keeps the lesson; nothing about it is written down here.
+    forget = keeps_nothing()
+    owner = None if forget else user_id
+    if forget:
+        request = request.model_copy(update={"record": False})
     store.init_item(
         item_id,
         kind=request.kind.value,
         prompt=display_prompt,
         settings=settings,
-        user_id=user_id,
-        user_email=user_email,
-        user_name=user_name,
+        user_id=owner,
+        user_email=None if forget else user_email,
+        user_name=None if forget else user_name,
     )
     request = request.model_copy(update={"prompt": teaching_prompt})
 
@@ -111,14 +119,14 @@ def run_learn(
             payload = _run_lab(client, request, blueprint, item_id, created, emit)
 
         store.save_payload(item_id, payload)
-        if user_id:
+        if owner:
             db.flush_client_usage(
-                user_id=user_id,
+                user_id=owner,
                 job_id=item_id,
                 usage_log=client.drain_usage_log(),
             )
             db.sync_job_storage(
-                user_id=user_id,
+                user_id=owner,
                 job_id=item_id,
                 job_path=store.item_dir(item_id),
             )
@@ -126,20 +134,23 @@ def run_learn(
         return load_item(item_id)
     except Exception as exc:  # noqa: BLE001
         store.patch_meta(item_id, status="error", error=str(exc))
-        if user_id:
+        if owner:
             db.upsert_job(
                 job_id=item_id,
-                user_id=user_id,
+                user_id=owner,
                 prompt=display_prompt,
                 status="error",
             )
             db.flush_client_usage(
-                user_id=user_id,
+                user_id=owner,
                 job_id=item_id,
                 usage_log=client.drain_usage_log(),
             )
         emit("error", str(exc), {"step": "error"})
         raise
+    finally:
+        if forget:
+            shutil.rmtree(store.item_dir(item_id), ignore_errors=True)
 
 
 def _run_podcast(
@@ -162,13 +173,15 @@ def _run_podcast(
         on_progress=lambda msg, data: emit("script", msg, data),
     )
     emit("tts", "Recording narration…", {"step": "podcast.tts"})
-    audio_path, skipped, chapters = synthesize_podcast_audio(
-        script,
-        store.item_dir(item_id) / "podcast.wav",
-        host_voice=request.partner_voice if request.style == "dialogue" else request.tts_voice,
-        guide_voice=request.tts_voice,
-        on_progress=lambda msg, data: emit("tts", msg, data),
-    )
+    audio_path, skipped, chapters = None, True, script.chapters
+    if request.record:
+        audio_path, skipped, chapters = synthesize_podcast_audio(
+            script,
+            store.item_dir(item_id) / "podcast.wav",
+            host_voice=request.partner_voice if request.style == "dialogue" else request.tts_voice,
+            guide_voice=request.tts_voice,
+            on_progress=lambda msg, data: emit("tts", msg, data),
+        )
     script = PodcastScript.model_validate(
         {**script.model_dump(), "chapters": [c.model_dump() for c in chapters]}
     )

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Landing } from "@/components/Landing";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { SourceAttachments, readySourceIds, type AttachedSource } from "@/components/SourceAttachments";
+import { ON_DEVICE } from "@/lib/where";
 import { signed, studio, type StudioListItem, type StudioOptions } from "@/lib/studio";
 import type { VideoSpec } from "@/studio/spec";
 import { LookPicker, type LookName } from "./LookPicker";
@@ -232,7 +233,8 @@ function Composer() {
 }
 
 const STATUS = { working: "In progress", rendered: "Video ready", draft: "Draft" };
-export function VideoCard({ video }: { video: StudioListItem }) {
+const when = (at: string | null) => (at ? `Changed ${new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "");
+export function VideoCard({ video, children }: { video: StudioListItem; children?: ReactNode }) {
   const [poster, setPoster] = useState("");
   useEffect(() => {
     let gone = false;
@@ -248,8 +250,9 @@ export function VideoCard({ video }: { video: StudioListItem }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={poster || `/looks/${video.theme ?? "night"}.jpg`} alt="" className={`aspect-video w-full rounded-xl border border-[var(--line)] object-cover transition group-hover:border-[var(--accent)] ${poster ? "" : "opacity-55"}`} />
         <span className="mt-2 line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--ink)]">{video.title}</span>
-        <span className="text-[13px] text-[var(--ink-muted)]">{video.status === "draft" && !video.scenes ? "Not written yet" : STATUS[video.status]}</span>
+        <span className="text-[13px] text-[var(--ink-muted)]">{video.status === "draft" && !video.scenes ? "Not written yet" : ON_DEVICE && video.status === "draft" ? when(video.updated_at) : STATUS[video.status]}</span>
       </Link>
+      {children}
     </li>
   );
 }

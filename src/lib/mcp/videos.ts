@@ -13,7 +13,7 @@ type ApiState = {
   id: string | null;
   spec: VideoSpec | null;
   report: Omit<Report, "spec">;
-  work: { kind: string; message: string; done: number; total: number; waiting?: boolean } | null;
+  work: { kind: string; message: string; done: number; total: number } | null;
   on_device?: boolean;
   error: string | null;
   pictures: Record<string, string>;
@@ -59,15 +59,6 @@ export class HostedVideos implements StudioBackend {
   private async settle(id: string, start: ApiState): Promise<VideoState> {
     const until = Date.now() + PATIENCE_MS;
     let now = start;
-    if (now.work?.waiting) {
-      // This server works only while someone is asking, so ask and stay on the line.
-      const work = this.call(this.path(id, "/work"), {}).catch(async (err) => {
-        const left = await this.call(this.path(id));
-        if (left.work) return left;
-        throw err;
-      });
-      now = await Promise.race([work, new Promise<ApiState>((r) => setTimeout(() => r({ ...start, work: { ...start.work!, waiting: false } }), PATIENCE_MS))]);
-    }
     while (now.work && Date.now() < until) {
       await new Promise((r) => setTimeout(r, 1500));
       now = await this.call(this.path(id));

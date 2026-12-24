@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import socket
 import threading
+import time
 from pathlib import Path
 from typing import Any, Literal, Optional
+from urllib.parse import urlparse
 
+logger = logging.getLogger(__name__)
 _LOCK = threading.Lock()
 StorageMode = Literal["local", "mongo", "supabase"]
 
@@ -29,10 +34,32 @@ def credentials_configured() -> bool:
     return bool(url and key)
 
 
+_found: dict[str, tuple[float, bool]] = {}
+
+
+def _exists(url: str) -> bool:
+    """Whether the address is known at all. A deleted project leaves its settings behind."""
+    host = urlparse(url).hostname or ""
+    at, was = _found.get(host, (0.0, False))
+    if at and (was or time.monotonic() - at < 60):
+        return was
+    try:
+        found = bool(socket.getaddrinfo(host, 443))
+    except socket.gaierror as exc:
+        # Only "there is no such name" counts; a hiccup must not hide a real database.
+        found = exc.errno not in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME))
+    except OSError:
+        found = True
+    if not found:
+        logger.warning("The configured Supabase address does not exist; going on without it")
+    _found[host] = (time.monotonic(), found)
+    return found
+
+
 def supabase_available() -> bool:
-    if _env_use_supabase() is False:
+    if _env_use_supabase() is False or not credentials_configured():
         return False
-    return credentials_configured()
+    return _exists((os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL") or "").strip())
 
 
 def mongo_configured() -> bool:

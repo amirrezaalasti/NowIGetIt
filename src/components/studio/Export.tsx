@@ -161,7 +161,7 @@ export function Export({ video, options, here, open, onClose, onMake, onStop, on
                 {withVoice && options ? <VoiceSelect options={options} value={chosen} onChange={setVoice} /> : null}
               </div>
               <p className="text-[13px] text-[var(--ink-muted)]">
-                {!canSpeak ? "No voice service is set up. Add a key in Settings to use one." : !withVoice ? "Captions carry the words." : missing ? `${missing.toLocaleString("en")} characters to record. Lines you already have are not recorded again.` : "Every line is already recorded."}
+                {options?.signed_out ? "Sign in to have a voice read it. The words are shown as captions either way." : !canSpeak ? "No voice service is set up. Add a key in Settings to use one." : !withVoice ? "Captions carry the words." : missing ? `${missing.toLocaleString("en")} characters to record. Lines you already have are not recorded again.` : "Every line is already recorded."}
               </p>
             </div>
             <div className="flex flex-col gap-2">

@@ -1,8 +1,8 @@
 """
 Studio projects on disk, inside the same job folders as everything else.
 
-On a host without a lasting disk the same files are carried by the database row;
-see remote.py. Every change there starts from the newest copy and is sent back.
+On a host without a lasting disk nothing is kept here: the visitor's browser holds
+the project and sends along what a request needs (see device.py).
 """
 
 from __future__ import annotations
@@ -10,10 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import time
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -22,16 +19,12 @@ from backend import artifacts as store
 from backend import job_runner
 from backend import supabase_db as db
 from backend.documents.source import load_source_text
-from backend.studio import engine, remote
+from backend.studio import engine
 
 KIND = "studio"
 #: The name the job index already mirrors, so a project survives a wiped disk.
 SPEC_FILE = "scene_plan.json"
 HISTORY = 30
-#: Fewer where they travel with every save.
-HISTORY_CARRIED = 10
-#: A function is stopped after 300 seconds, so quieter work than this has died.
-LOST_AFTER = 330
 PICTURE_TYPES = {
     b"\x89PNG\r\n\x1a\n": ".png",
     b"\xff\xd8\xff": ".jpg",
@@ -68,41 +61,6 @@ def write_json(path: Path, data: Any) -> None:
     tmp.replace(path)
 
 
-@contextmanager
-def changing(pid: str) -> Iterator[None]:
-    """One writer at a time, starting from what is saved now."""
-    with job_runner.plan_lock(pid):
-        if remote.active():
-            owner = meta(pid).get("user_id")
-            if owner and not remote.pull(pid, str(owner)):
-                raise remote.Unavailable
-        yield
-
-
-def side(pid: str, name: str, data: Any) -> None:
-    """Writes a file next to the document; None removes it."""
-    if remote.active():
-        remote.carry(pid, name, data)
-    elif data is None:
-        (root(pid) / name).unlink(missing_ok=True)
-    else:
-        write_json(root(pid) / name, data)
-
-
-def _keep(pid: str) -> None:
-    if remote.active():
-        remote.push(pid)
-
-
-def _note(pid: str, **fields: Any) -> None:
-    """Adds to the project's meta and saves everything changed so far."""
-    if not remote.active():
-        store.patch_job_meta(pid, **fields)
-        return
-    write_json(root(pid) / "meta.json", {**meta(pid), **{k: v for k, v in fields.items() if v is not None}})
-    remote.push(pid)
-
-
 def meta(pid: str) -> dict[str, Any]:
     return read_json(root(pid) / "meta.json", {})
 
@@ -127,13 +85,12 @@ def create(*, user_id: str, email: Optional[str], name: Optional[str], brief: di
         user_name=name,
     )
     db.upsert_job(job_id=pid, user_id=user_id, prompt=str(brief.get("prompt") or ""), status="draft")
-    _keep(pid)
     return pid
 
 
 def save_spec(pid: str, spec: dict[str, Any], *, note: str, expect: Optional[int] = None) -> int:
     """Saves a new version and keeps the old one for undo."""
-    with changing(pid):
+    with job_runner.plan_lock(pid):
         info = meta(pid)
         rev = int(info.get("rev") or 0)
         if expect is not None and expect != rev:
@@ -141,52 +98,45 @@ def save_spec(pid: str, spec: dict[str, Any], *, note: str, expect: Optional[int
         before = load_spec(pid)
         if before is not None:
             history = root(pid) / "history"
-            side(pid, f"history/{rev:05d}.json", {"spec": before, "note": note, "at": now()})
-            for old in sorted(history.glob("*.json"))[: -(HISTORY_CARRIED if remote.active() else HISTORY)]:
-                side(pid, f"history/{old.name}", None)
+            write_json(history / f"{rev:05d}.json", {"spec": before, "note": note, "at": now()})
+            for old in sorted(history.glob("*.json"))[:-HISTORY]:
+                old.unlink(missing_ok=True)
         write_json(root(pid) / SPEC_FILE, spec)
-        _note(pid, rev=rev + 1, title=spec.get("title"), updated_at=now(), card=_card(spec))
+        store.patch_job_meta(pid, rev=rev + 1, title=spec.get("title"), updated_at=now())
         return rev + 1
 
 
-def _card(spec: dict[str, Any]) -> dict[str, Any]:
-    """What a list of videos shows."""
-    return {"theme": spec.get("theme"), "level": spec.get("level"), "scenes": len(spec.get("scenes") or [])}
-
-
 def undo(pid: str) -> bool:
-    with changing(pid):
+    with job_runner.plan_lock(pid):
         steps = sorted((root(pid) / "history").glob("*.json"))
         if not steps:
             return False
         last = read_json(steps[-1], {})
         if isinstance(last.get("spec"), dict):
             write_json(root(pid) / SPEC_FILE, last["spec"])
-        side(pid, f"history/{steps[-1].name}", None)
-        if isinstance(last.get("spec"), dict):
-            _note(pid, rev=int(meta(pid).get("rev") or 0) + 1, title=last["spec"].get("title"), updated_at=now(), card=_card(last["spec"]))
+            store.patch_job_meta(pid, rev=int(meta(pid).get("rev") or 0) + 1, title=last["spec"].get("title"), updated_at=now())
+        steps[-1].unlink(missing_ok=True)
         return True
 
 
 def add_usage(pid: str, *, user_id: str, entries: Optional[list[dict[str, Any]]] = None, spoken: int = 0) -> None:
     entries = entries or []
-    with changing(pid):
+    with job_runner.plan_lock(pid):
         total = dict(meta(pid).get("usage") or {})
         total["calls"] = int(total.get("calls") or 0) + len(entries)
         for key in ("tokens_in", "tokens_out"):
             total[key] = int(total.get(key) or 0) + sum(int(e.get(key) or 0) for e in entries)
         total["spoken_characters"] = int(total.get("spoken_characters") or 0) + spoken
-        _note(pid, usage=total)
+        store.patch_job_meta(pid, usage=total)
     db.flush_client_usage(user_id=user_id, job_id=pid, usage_log=entries)
 
 
 def say(pid: str, role: str, text: str) -> None:
     """The conversation about changes, shown next to the video."""
-    with changing(pid):
+    with job_runner.plan_lock(pid):
         log = read_json(root(pid) / "chat.json", [])
         log.append({"role": role, "text": text[:2000], "at": now()})
-        side(pid, "chat.json", log[-60:])
-        _keep(pid)
+        write_json(root(pid) / "chat.json", log[-60:])
 
 
 # Pictures and sources -------------------------------------------------------
@@ -194,8 +144,6 @@ def say(pid: str, role: str, text: str) -> None:
 
 def pictures(pid: str) -> dict[str, Path]:
     folder = root(pid) / "pictures"
-    if remote.active():
-        return {name: folder / str(file) for name, file in read_json(root(pid) / "pictures.json", {}).items()}
     return {p.stem: p for p in sorted(folder.glob("*")) if not p.name.startswith(".")} if folder.exists() else {}
 
 
@@ -214,12 +162,6 @@ def add_picture(pid: str, data: bytes, filename: str) -> str:
     name, n = base, 2
     while name in have:
         name, n = f"{base}-{n}", n + 1
-    if remote.active():
-        remote.put_file(pid, f"pictures/{name}{ext}", data)
-        with changing(pid):
-            side(pid, "pictures.json", {**read_json(root(pid) / "pictures.json", {}), name: f"{name}{ext}"})
-            _keep(pid)
-        return name
     folder = root(pid) / "pictures"
     folder.mkdir(exist_ok=True)
     (folder / f"{name}{ext}").write_bytes(data)
@@ -246,13 +188,10 @@ def recordings(pid: str) -> dict[str, dict[str, Any]]:
     return read_json(root(pid) / "voice" / "voice.json", {})
 
 
-def add_recording(pid: str, key: str, path: Path, record: dict[str, Any]) -> None:
+def add_recording(pid: str, key: str, record: dict[str, Any]) -> None:
     """Saved line by line: a failure never loses what was paid for."""
-    if remote.active():
-        remote.put_file(pid, f"voice/{path.name}", path.read_bytes())
-    with changing(pid):
-        side(pid, "voice/voice.json", {**recordings(pid), key: record})
-        _keep(pid)
+    with job_runner.plan_lock(pid):
+        write_json(root(pid) / "voice" / "voice.json", {**recordings(pid), key: record})
 
 
 def line_key(voice: str, text: str) -> str:
@@ -274,7 +213,7 @@ def match_voice(pid: str, spec: dict[str, Any]) -> tuple[dict[str, dict[str, Any
             needed += 1
             rec = have.get(line_key(voice, text))
             path = root(pid) / "voice" / str(rec["path"]) if rec else None
-            if path and (remote.active() or path.exists()):
+            if path and path.exists():
                 found[f"{scene['id']}/{beat['id']}"] = {"path": str(path), "seconds": rec["seconds"]}
             elif text not in missing:
                 missing.append(text)
@@ -301,93 +240,22 @@ def fingerprint(spec: dict[str, Any], voice: dict[str, dict[str, Any]]) -> str:
     return hashlib.sha256(json.dumps([drawn, heard], sort_keys=True).encode()).hexdigest()[:20]
 
 
-# Work in progress -----------------------------------------------------------
-#
-# With a lasting process, work runs in a thread and the thread is the truth. On a
-# host that stops after each answer, the row says what is waiting or running, and
-# the next request from the page carries it out (see service.work).
-
-
-def _row_work(pid: str) -> Optional[dict[str, Any]]:
-    work = read_json(root(pid) / "work.json", None)
-    return work if isinstance(work, dict) else None
+# Work in progress: the thread is the truth, the file says what it is doing.
 
 
 def current_work(pid: str) -> Optional[dict[str, Any]]:
-    if remote.active():
-        work = _row_work(pid)
-        if work and work.get("running") and time.time() - float(work.get("beat") or 0) > LOST_AFTER:
-            return None
-        return {k: v for k, v in work.items() if k in ("kind", "message", "done", "total", "waiting")} if work else None
     if not job_runner.is_pipeline_running(pid):
         return None
-    return _row_work(pid) or {"kind": "work", "message": "Working"}
+    work = read_json(root(pid) / "work.json", None)
+    return work if isinstance(work, dict) else {"kind": "work", "message": "Working"}
 
 
 def last_error(pid: str) -> Optional[str]:
-    if current_work(pid):
-        return None
-    if not remote.active():
-        return job_runner.last_error(pid)
-    if _row_work(pid):
-        return "That took too long and was stopped. Try again."
-    return read_json(root(pid) / "error.json", None)
+    return None if current_work(pid) else job_runner.last_error(pid)
 
 
 def set_work(pid: str, kind: str, message: str, done: int = 0, total: int = 0) -> None:
-    now_doing = {"kind": kind, "message": message, "done": done, "total": total}
-    if not remote.active():
-        return write_json(root(pid) / "work.json", now_doing)
-    with changing(pid):
-        side(pid, "work.json", {**(_row_work(pid) or {}), **now_doing, "beat": time.time()})
-        _keep(pid)
-    return None
-
-
-def queue_work(pid: str, kind: str, message: str, args: dict[str, Any]) -> None:
-    with changing(pid):
-        side(pid, "work.json", {"kind": kind, "message": message, "done": 0, "total": 0, "waiting": True, "args": args})
-        side(pid, "error.json", None)
-        side(pid, "stop.json", None)
-        _keep(pid)
-
-
-def claim_work(pid: str) -> Optional[dict[str, Any]]:
-    """The waiting work, for whoever asks first. Two open tabs must not pay twice."""
-    run = uuid.uuid4().hex
-    with changing(pid):
-        work = _row_work(pid)
-        if not work or not work.get("waiting"):
-            return None
-        side(pid, "work.json", {**work, "waiting": False, "running": run, "beat": time.time()})
-        _keep(pid)
-    with changing(pid):
-        work = _row_work(pid)
-        return work if work and work.get("running") == run else None
-
-
-def end_work(pid: str, error: Optional[str] = None) -> None:
-    with changing(pid):
-        for name, data in (("work.json", None), ("stop.json", None), ("error.json", error)):
-            side(pid, name, data)
-        _keep(pid)
-
-
-def ask_to_stop(pid: str) -> None:
-    if not remote.active():
-        return job_runner.cancel_job(pid)
-    with changing(pid):
-        work = _row_work(pid)
-        if work and work.get("running"):
-            side(pid, "stop.json", True)
-        else:
-            side(pid, "work.json", None)
-        _keep(pid)
-    return None
-
-
-def stopped(pid: str) -> bool:
-    return bool(read_json(root(pid) / "stop.json", False)) if remote.active() else job_runner.is_cancelled(pid)
+    write_json(root(pid) / "work.json", {"kind": kind, "message": message, "done": done, "total": total})
 
 
 def state(pid: str, user_id: str) -> dict[str, Any]:
@@ -395,8 +263,7 @@ def state(pid: str, user_id: str) -> dict[str, Any]:
     info = meta(pid)
     spec = load_spec(pid)
     folder = root(pid)
-    base = f"/api/studio/{pid}/files" if remote.active() else f"/api/jobs/{pid}/file"
-    link = lambda path: f"{base}/{path.relative_to(folder).as_posix()}"  # noqa: E731
+    link = lambda path: f"/api/jobs/{pid}/file/{path.relative_to(folder).as_posix()}"  # noqa: E731
     out: dict[str, Any] = {
         "id": pid,
         "title": info.get("title") or info.get("prompt") or "Untitled",
@@ -406,7 +273,7 @@ def state(pid: str, user_id: str) -> dict[str, Any]:
         "created_at": info.get("created_at"),
         "work": current_work(pid),
         "error": last_error(pid),
-        #: Nobody draws here; the file is made in the viewer's browser.
+        #: This server cannot draw, so the file is made in the viewer's browser.
         "on_device": not engine.available(),
         "chat": read_json(folder / "chat.json", []),
         "can_undo": any((folder / "history").glob("*.json")) if (folder / "history").exists() else False,
@@ -453,28 +320,6 @@ def state(pid: str, user_id: str) -> dict[str, Any]:
 
 def listing(user_id: str, limit: int = 60) -> list[dict[str, Any]]:
     rows = []
-    if remote.active():
-        for job in db.list_user_jobs(user_id, limit=limit * 2):
-            pid = str(job.get("job_id") or job.get("id") or "")
-            info = job.get("meta") if isinstance(job.get("meta"), dict) else {}
-            if store.job_kind(pid, info) != KIND:
-                continue
-            card = info.get("card") or {}
-            rows.append(
-                {
-                    "id": pid,
-                    "title": job.get("title") or info.get("title") or job.get("prompt") or "Untitled",
-                    "created_at": job.get("created_at"),
-                    "updated_at": info.get("updated_at") or job.get("updated_at") or job.get("created_at"),
-                    "theme": card.get("theme"),
-                    "level": card.get("level"),
-                    "scenes": int(card.get("scenes") or 0),
-                    "status": "draft",
-                    "poster": None,
-                }
-            )
-        rows.sort(key=lambda r: str(r["updated_at"] or ""), reverse=True)
-        return rows[:limit]
     for job in store.list_jobs(limit=limit * 2, user_id=user_id):
         pid = str(job.get("job_id") or "")
         if job.get("kind") != KIND:

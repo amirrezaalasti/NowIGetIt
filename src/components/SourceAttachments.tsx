@@ -7,9 +7,12 @@ import {
   listSourceLibrary,
   type SourceLibraryItem,
 } from "@/lib/api";
+import { READABLE } from "@/lib/read-file";
+import { ON_DEVICE } from "@/lib/where";
 
-export const SOURCE_FILE_ACCEPT =
-  ".pdf,.pptx,.ppt,.docx,.doc,.xlsx,.xls,.html,.htm,.md,.markdown,.txt,.png,.jpg,.jpeg,.webp,.tif,.tiff,.gif,.bmp,.asciidoc,.adoc";
+export const SOURCE_FILE_ACCEPT = ON_DEVICE
+  ? READABLE
+  : ".pdf,.pptx,.ppt,.docx,.doc,.xlsx,.xls,.html,.htm,.md,.markdown,.txt,.png,.jpg,.jpeg,.webp,.tif,.tiff,.gif,.bmp,.asciidoc,.adoc";
 
 export type AttachedSource = {
   localKey: string;
@@ -242,7 +245,7 @@ export function SourceAttachments({
           </label>
         ) : null}
         <p className="text-xs text-[var(--ink-muted)]">
-          PDF, slides, notes, or images. Prompt can be empty.
+          {ON_DEVICE ? "PDF, Word, PowerPoint, web pages or notes. They are read on your device." : "PDF, slides, notes, or images. Prompt can be empty."}
         </p>
       </div>
       {libraryError ? (

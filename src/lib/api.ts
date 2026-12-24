@@ -1,4 +1,5 @@
 import { isLoopbackHostname, resolveBrowserApiBase } from "./api-origin";
+import { ON_DEVICE } from "./where";
 
 export type PipelineEvent = {
   type: string;
@@ -1420,6 +1421,11 @@ export type SourceLibraryItem = {
 };
 
 export async function extractSourceFile(file: File): Promise<ExtractedSource> {
+  if (ON_DEVICE) {
+    const { addSource } = await import("@/lib/studio-device");
+    const s = await addSource(file.name, new Uint8Array(await file.arrayBuffer()));
+    return { id: s.id, title: s.title, filename: s.filename, char_count: s.text.length, preview: s.text.slice(0, 400), kind: "source" };
+  }
   const form = new FormData();
   form.append("file", file);
   try {
@@ -1440,6 +1446,10 @@ export async function extractSourceFile(file: File): Promise<ExtractedSource> {
 }
 
 export async function listSourceLibrary(limit = 30): Promise<SourceLibraryItem[]> {
+  if (ON_DEVICE) {
+    const { sources } = await import("@/lib/studio-device");
+    return (await sources()).slice(0, limit).map((s) => ({ id: s.id, title: s.title, filename: s.filename, kind: "source", created_at: new Date(s.at).toISOString(), status: "ready" }));
+  }
   const res = await fetch(`${apiBase()}/api/source/library?limit=${limit}`, {
     headers: await authHeaders(),
     cache: "no-store",
@@ -1451,6 +1461,15 @@ export async function listSourceLibrary(limit = 30): Promise<SourceLibraryItem[]
 
 export async function streamLearnGenerate(
   options: LearnGenerateOptions,
+  onEvent: (event: PipelineEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (ON_DEVICE) return (await import("./learn-device")).makeLearnItem(options, onEvent, signal);
+  return requestLearn(options, onEvent, signal);
+}
+
+export async function requestLearn(
+  options: LearnGenerateOptions & { attached?: Array<{ title: string; text: string }>; record?: boolean },
   onEvent: (event: PipelineEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -1477,6 +1496,7 @@ export async function streamLearnGenerate(
 }
 
 export async function fetchLearnItem(itemId: string): Promise<LearnItemDetail> {
+  if (ON_DEVICE) return (await import("./learn-device")).learnItem(itemId);
   const res = await fetch(`${apiBase()}/api/learn/${encodeURIComponent(itemId)}`, {
     cache: "no-store",
     headers: await authHeaders(),

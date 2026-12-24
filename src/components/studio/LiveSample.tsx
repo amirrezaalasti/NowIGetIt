@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { studio } from "@/lib/studio";
+import { ON_DEVICE } from "@/lib/where";
 import { THEME_INFO } from "@/studio/themes";
 import { LOOKS, type LookName } from "./LookPicker";
 import { Button, Icon, Note, Spinner } from "./ui";
@@ -146,7 +147,7 @@ export function LiveSample({ start = "bread" }: { start?: Sample }) {
           ))}
         </div>
         <span className="hidden text-[13px] text-[var(--ink-muted)] sm:inline">{shown ? THEME_INFO[shown].label : ""}</span>
-        {status === "authenticated" ? (
+        {ON_DEVICE || status === "authenticated" ? (
           <Button small onClick={() => void open()} disabled={busy}>
             {busy ? <Spinner /> : null} Edit a copy
           </Button>

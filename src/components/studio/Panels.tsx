@@ -60,7 +60,7 @@ export function Ask({ video, options, scene, locked, seed, onChange, onRetry }: 
       {options?.can_write === false ? (
         <div className="border-t border-[var(--line)] p-4">
           <Note>
-            To ask for changes here, <Link href="/settings" className="text-[var(--accent)] underline underline-offset-4">add a key</Link>. You can still edit everything by hand, or use <Link href="/connect" className="text-[var(--accent)] underline underline-offset-4">your own chat app</Link>.
+            To ask for changes here, <Link href={options.signed_out ? `/login?callbackUrl=${encodeURIComponent(`/studio/${video.id}`)}` : "/settings"} className="text-[var(--accent)] underline underline-offset-4">{options.signed_out ? "sign in" : "add a key"}</Link>. You can still edit everything by hand, or use <Link href="/connect" className="text-[var(--accent)] underline underline-offset-4">your own chat app</Link>.
           </Note>
         </div>
       ) : video.spec ? (

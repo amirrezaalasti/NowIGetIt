@@ -8,6 +8,8 @@ import { InteractiveLab } from "@/components/InteractiveLab";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { QuizRunner } from "@/components/QuizRunner";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { checkLabProgressLocally, gradeQuizLocally } from "@/lib/examples/local-grading";
+import { ON_DEVICE } from "@/lib/where";
 import {
   SourceAttachments,
   readySourceIds,
@@ -422,6 +424,7 @@ export function LearnHub() {
       {item && podcastScript && item.kind === "podcast" ? (
         <div className="mt-12">
           <PodcastPlayer
+            rawAudioSrc={ON_DEVICE}
             title={item.title}
             audioUrl={
               (payload.audio_url as string | undefined) || item.urls?.audio
@@ -435,7 +438,7 @@ export function LearnHub() {
 
       {item && quizPaper && item.kind === "quiz" ? (
         <div className="mt-12">
-          <QuizRunner itemId={item.id} paper={quizPaper} />
+          <QuizRunner itemId={item.id} paper={quizPaper} grade={ON_DEVICE ? async (answers) => gradeQuizLocally(quizPaper, answers) : undefined} />
         </div>
       ) : null}
 
@@ -445,6 +448,7 @@ export function LearnHub() {
             itemId={item.id}
             lesson={lesson}
             initialProgress={item.progress}
+            checkProgress={ON_DEVICE ? async (body, baseline) => checkLabProgressLocally(lesson, body, baseline) : undefined}
           />
         </div>
       ) : null}

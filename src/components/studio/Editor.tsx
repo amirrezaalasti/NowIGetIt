@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { makeOnDevice } from "@/lib/studio-export";
+import { ON_DEVICE } from "@/lib/where";
 import { studio, clock, pictureOf, StudioError, type Resolution, type StudioOptions, type StudioVideo } from "@/lib/studio";
 import type { EditOp } from "@/studio/edit";
 import type { Issue } from "@/studio/validate";
@@ -49,43 +50,36 @@ export function Editor({ id }: { id: string }) {
   const refresh = useCallback(() => studio.get(id).then(take, fail), [id, take, fail]);
 
   useEffect(() => {
-    if (status === "unauthenticated") router.replace(`/login?callbackUrl=${encodeURIComponent(`/studio/${id}`)}`);
-    if (status !== "authenticated") return;
+    if (status === "unauthenticated" && !ON_DEVICE) router.replace(`/login?callbackUrl=${encodeURIComponent(`/studio/${id}`)}`);
+    if (status === "loading" || (status === "unauthenticated" && !ON_DEVICE)) return;
     void refresh();
     studio.options().then(setOptions, fail);
     // It may have been changed from a chat app meanwhile.
     const back = () => document.visibilityState === "visible" && void refresh();
     document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
+    addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      removeEventListener("focus", back);
+    };
   }, [status, id, router, refresh, fail]);
 
   const working = Boolean(video?.work);
-  const onDevice = Boolean(video?.on_device);
   useEffect(() => {
     if (!working) return;
-    const every = setInterval(() => void refresh(), onDevice ? 2500 : 1200);
+    const every = setInterval(() => void refresh(), 1200);
     return () => clearInterval(every);
-  }, [working, onDevice, refresh]);
-  // Some servers stop once they have answered, so this page asks for the work itself.
-  const waiting = Boolean(video?.work?.waiting);
-  const [again, setAgain] = useState(0);
-  useEffect(() => {
-    if (!waiting) return;
-    let later = 0;
-    // If the line drops, the work goes on and the checks above will see it finish.
-    // If it was never heard, it is still waiting, so ask again.
-    void studio.work(id).then(take, () => (later = window.setTimeout(() => setAgain((n) => n + 1), 5000)));
-    return () => clearTimeout(later);
-  }, [waiting, again, id, take]);
+  }, [working, refresh]);
 
   useEffect(() => () => making.current?.abort(), []);
   const busyHere = Boolean(here.making);
+  const wouldLose = busyHere || (ON_DEVICE && working);
   useEffect(() => {
-    if (!busyHere) return;
+    if (!wouldLose) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     addEventListener("beforeunload", ask);
     return () => removeEventListener("beforeunload", ask);
-  }, [busyHere]);
+  }, [wouldLose]);
 
   /** One request at a time, each against the newest revision. */
   const run = useCallback(
@@ -146,7 +140,9 @@ export function Editor({ id }: { id: string }) {
     return (
       <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center">
         <h1 className="font-[family-name:var(--font-display)] text-3xl font-semibold">This video is not here</h1>
-        <p className="text-[var(--ink-muted)]">It was deleted, or it belongs to another account.</p>
+        <p className="text-[var(--ink-muted)]">
+          {ON_DEVICE ? "Videos are kept in the browser they were made in, not on our server. If you made it on another device, save a copy there and open that file here. A link from a chat app works for a week." : "It was deleted, or it belongs to another account."}
+        </p>
         <Link href="/library" className="text-[var(--accent)] underline underline-offset-4">
           Go to your library
         </Link>
@@ -196,6 +192,7 @@ export function Editor({ id }: { id: string }) {
     try {
       const file = await makeOnDevice(now, { resolution, withVoice: Boolean(voice), signal: stop.signal, onProgress: (done, total) => setHere({ making: { done, total, since } }) });
       setHere({ file, resolution, of: pictureOf(now) });
+      if (ON_DEVICE) void import("@/lib/studio-device").then((d) => d.setPoster(id, file.poster)).catch(() => undefined);
     } catch (e) {
       setHere(stop.signal.aborted ? {} : { error: (e as Error).message });
     }
@@ -386,7 +383,14 @@ function TitleField({ title, disabled, onSave }: { title: string; disabled: bool
 function VoiceLine({ video, options, locked, onRecord }: { video: StudioVideo; options: StudioOptions | null; locked: boolean; onRecord: (voice: string) => void }) {
   const [voice, setVoice] = useState("");
   const { needed, recorded, name, missing_characters } = video.voice;
-  if (!needed || !options?.can_speak) return null;
+  if (!needed || !options) return null;
+  if (options.signed_out)
+    return (
+      <p className="mt-2 text-[13px] text-[var(--ink-muted)]">
+        Silent for now. <Link href={`/login?callbackUrl=${encodeURIComponent(`/studio/${video.id}`)}`} className="text-[var(--accent)] underline underline-offset-4">Sign in</Link> to add a voice.
+      </p>
+    );
+  if (!options.can_speak) return null;
   const chosen = voice || name || options.default_voice;
   const busy = video.work?.kind === "voice";
   const done = recorded === needed && chosen === name;
@@ -421,7 +425,7 @@ function Writing({ video }: { video: StudioVideo }) {
             {video.work.message}
           </p>
           <p className="max-w-md leading-relaxed text-[var(--ink-muted)]">{video.prompt}</p>
-          <p className="text-[13px] text-[var(--ink-muted)]">You can leave this page. The draft will be in your library.</p>
+          <p className="text-[13px] text-[var(--ink-muted)]">{ON_DEVICE ? "Usually about a minute. Keep this page open until the draft is here." : "You can leave this page. The draft will be in your library."}</p>
         </>
       ) : (
         <>

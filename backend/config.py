@@ -72,6 +72,11 @@ _settings_override: ContextVar[Optional[Settings]] = ContextVar(
 )
 
 
+def keeps_nothing() -> bool:
+    """No lasting disk and no process that stays: projects live in the visitor's browser."""
+    return bool(os.getenv("VERCEL") or os.getenv("STUDIO_ON_DEVICE") == "1")
+
+
 def set_settings_override(settings: Optional[Settings]) -> None:
     """Per-request / per-job overlay (BYOK). None restores platform env."""
     _settings_override.set(settings)

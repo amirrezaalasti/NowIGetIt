@@ -4,9 +4,10 @@ import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { BrandMark, BrandWordmark, Sparkle } from "@/components/BrandLogo";
-import { SampleExplainer } from "@/components/SampleExplainer";
+import { LongSample } from "@/components/SampleExplainer";
 import { LiveSample } from "@/components/studio/LiveSample";
 import { LOOKS } from "@/components/studio/LookPicker";
+import { ON_DEVICE } from "@/lib/where";
 import { THEME_INFO } from "@/studio/themes";
 
 const MODES: { title: string; body: string; href: string; icon: ReactNode }[] = [
@@ -41,8 +42,8 @@ const MODES: { title: string; body: string; href: string; icon: ReactNode }[] = 
     icon: <path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5zM14 3.5V8h4M9 12.5h6M9 16h4" />,
   },
   {
-    title: "Paper to YouTube",
-    body: "Attach a paper. Statements are matched to a quote in it, and the finished video can go straight to your channel.",
+    title: ON_DEVICE ? "Paper to video" : "Paper to YouTube",
+    body: ON_DEVICE ? "Attach a paper. Statements are matched to a quote in it, so the video says what the paper says." : "Attach a paper. Statements are matched to a quote in it, and the finished video can go straight to your channel.",
     href: "/",
     icon: <path d="M3.5 12c0-3 .3-4.6.9-5.3.6-.7 2.6-1.2 7.6-1.2s7 .5 7.6 1.2c.6.7.9 2.3.9 5.3s-.3 4.6-.9 5.3c-.6.7-2.6 1.2-7.6 1.2s-7-.5-7.6-1.2c-.6-.7-.9-2.3-.9-5.3zM10.5 9.5v5l4-2.5z" />,
   },
@@ -155,7 +156,7 @@ export function Landing() {
           take it apart with your own hands.
         </SectionHeading>
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {MODES.map((mode) => (
+          {MODES.filter((mode) => !ON_DEVICE || mode.href !== "/understand").map((mode) => (
             <li key={mode.title}>
               <Link
                 href={mode.href}
@@ -211,22 +212,19 @@ export function Landing() {
       </section>
 
       {/* Long form */}
-      <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
-        <div className="grid items-center gap-10 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-10 lg:grid-cols-[0.8fr_1.2fr]">
-          <SectionHeading eyebrow="It scales" title="From a 12-second loop to a full lecture.">
-            This 27-minute narrated walkthrough of building cooling demand was made with the first
-            version of Now I Get It, scene by scene.
-          </SectionHeading>
-          <SampleExplainer />
-        </div>
-      </section>
+      <LongSample>
+        <SectionHeading eyebrow="It scales" title="From a 12-second loop to a full lecture.">
+          This 27-minute narrated walkthrough of building cooling demand was made with the first
+          version of Now I Get It, scene by scene.
+        </SectionHeading>
+      </LongSample>
 
       {/* Connector */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <SectionHeading eyebrow="In your chat" title="Already talking to ChatGPT, Claude, or Cursor?">
-            Add Now I Get It as a connector. Your assistant writes the video, we check it, draw it and
-            render it, and it lands in your Library. No API key to paste.
+            Add Now I Get It as a connector. Your assistant writes the video, we check it, and you
+            open it here to watch, change and export it. No API key to paste.
           </SectionHeading>
           <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-inset)] p-5 font-mono text-[13px] leading-relaxed text-[var(--ink)]">
             <p className="text-[var(--ink-muted)]">you →</p>
@@ -239,7 +237,7 @@ export function Landing() {
               <span className="text-[var(--accent)]">preview_video</span> ·{" "}
               <span className="text-[var(--accent)]">render_video</span>
             </p>
-            <p className="mt-1 text-[var(--ink-muted)]">✓ Why bread rises (0:52), saved to your Library</p>
+            <p className="mt-1 text-[var(--ink-muted)]">✓ Why bread rises (0:52). Open it to watch and edit.</p>
             <Link
               href="/connect"
               className="mt-5 inline-flex font-sans text-sm text-[var(--accent)] underline-offset-4 hover:underline"
@@ -263,7 +261,7 @@ export function Landing() {
           >
             Start with Google <span aria-hidden>→</span>
           </Link>
-          <p className="mt-4 text-sm text-[var(--ink-muted)]">Your jobs and videos stay private to your account.</p>
+          <p className="mt-4 text-sm text-[var(--ink-muted)]">{ON_DEVICE ? "Your videos stay in your browser. We keep no copy." : "Your jobs and videos stay private to your account."}</p>
         </div>
       </section>
 
@@ -273,7 +271,7 @@ export function Landing() {
           <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-5 gap-y-1">
             <Link href="/examples" className="hover:text-[var(--ink)]">Examples</Link>
             <Link href="/learn" className="hover:text-[var(--ink)]">Learn</Link>
-            <Link href="/understand" className="hover:text-[var(--ink)]">Understand</Link>
+            {ON_DEVICE ? null : <Link href="/understand" className="hover:text-[var(--ink)]">Understand</Link>}
             <Link href="/connect" className="hover:text-[var(--ink)]">Connect</Link>
           </nav>
         </div>

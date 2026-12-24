@@ -4,11 +4,13 @@
  */
 import type { AuthInfo, McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
+import { ON_DEVICE } from "@/lib/where";
 import { STUDIO_INSTRUCTIONS } from "@/studio/mcp/tools";
 import { registerClassic } from "./classic";
 import { connectorToken, mcpCorsHeaders, MCP_SCOPES, publicOriginFrom } from "./config";
 import { registerLearn } from "./learn";
 import { registerLibrary } from "./library";
+import { registerPostedVideos } from "./mailbox";
 import { googleAuthConfigured, issuerFrom, mcpResourceUrl, verifyAccessToken } from "./oauth";
 import { registerWidgets, secured } from "./shared";
 import { registerNotes, registerSlides } from "./sources";
@@ -21,6 +23,9 @@ type Definition = { instructions: string; widgets: Array<keyof typeof WIDGETS>; 
 const SIGNED_IN = "The user is signed in, and everything is saved to their Now I Get It library.";
 const SOURCES = "Documents: extract_source reads a file into text to quote or teach from. upload_document makes study slides; poll get_document until it is ready, then use ask_document. Show the figures those tools return.";
 const LEARN = "Practice: create_podcast makes a spoken episode, create_quiz a quiz (then grade_quiz), create_interactive a lab with sliders. Give the user learn_url to open them. get_learn_item reloads a pod_, quiz_ or lab_ id.";
+
+const POSTED = `${STUDIO_INSTRUCTIONS}
+This site keeps no library. A new video waits a week at its link; when the user opens the link, their browser saves it and they can edit, add a voice and export there. So always give them the link. Later edits here reach their browser when they open it again. To base a video on a document: attach_source, then find_quote.`;
 
 const SERVERS = {
   studio: { instructions: `${STUDIO_INSTRUCTIONS}\n${SIGNED_IN} To base a video on a document: extract_source or list_documents, attach_sources, then find_quote.`, widgets: ["video-player"], tools: [registerVideos, registerNotes] },
@@ -38,8 +43,11 @@ const SERVERS = {
   },
 } satisfies Record<string, Definition>;
 
+/** Where nothing is kept on the server, only videos can be passed on. */
+const ON_DEVICE_SERVER: Definition = { instructions: POSTED, widgets: [], tools: [registerPostedVideos] };
+
 export type McpServerName = keyof typeof SERVERS;
-export const isMcpServer = (name: string): name is McpServerName => Object.hasOwn(SERVERS, name);
+export const isMcpServer = (name: string): name is McpServerName => Object.hasOwn(SERVERS, name) && (!ON_DEVICE || name === "" || name === "studio");
 
 function withCors(res: Response): Response {
   const headers = new Headers(res.headers);
@@ -51,7 +59,7 @@ export const preflight = () => new Response(null, { status: 204, headers: mcpCor
 
 export async function handleMcp(req: Request, name: McpServerName): Promise<Response> {
   const origin = publicOriginFrom(req);
-  const definition: Definition = SERVERS[name];
+  const definition: Definition = ON_DEVICE ? ON_DEVICE_SERVER : SERVERS[name];
   const inner = createMcpHandler(
     (plain) => {
       const server = secured(plain);

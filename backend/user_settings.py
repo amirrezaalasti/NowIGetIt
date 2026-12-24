@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from backend.config import Settings, _clean_model_id, get_platform_settings, set_settings_override
+from backend.config import Settings, _clean_model_id, get_platform_settings, keeps_nothing, set_settings_override
 from backend.crypto_box import decrypt_text, encrypt_text, mask_secret
 
 _LOCK = threading.Lock()
@@ -194,14 +194,56 @@ def _empty_store() -> dict[str, Any]:
     return {"keys": {}, "prefs": dict(_DEFAULT_PREFS), "youtube": None}
 
 
+class Carried:
+    """
+    Settings on a host without a disk: they travel in a cookie that only this
+    server can open, and that page scripts cannot read. Keys are never stored.
+    """
+
+    COOKIE = "nowigetit_settings"
+    #: Browsers drop a cookie above 4096 bytes without a word.
+    ROOM = 3900
+
+    def __init__(self, sealed: Optional[str]) -> None:
+        self.new: Optional[str] = None
+        self.data: dict[str, Any] = {}
+        try:
+            self.data = json.loads(decrypt_text(sealed)) if sealed else {}
+        except (ValueError, RuntimeError):
+            pass  # Sealed with an older secret, or tampered with.
+
+    def read(self, user_id: str) -> dict[str, Any]:
+        return self.data["store"] if self.data.get("user") == user_id else {}
+
+    def write(self, user_id: str, store: dict[str, Any]) -> None:
+        data = {"user": user_id, "store": store}
+        sealed = encrypt_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+        if len(sealed) > self.ROOM:
+            raise ValueError("There is no room for another key. Remove one you no longer use first.")
+        self.data, self.new = json.loads(json.dumps(data)), sealed
+
+
+_carried: ContextVar[Optional[Carried]] = ContextVar("carried_settings", default=None)
+
+
+def open_carried(sealed: Optional[str]) -> Optional[Carried]:
+    box = Carried(sealed) if keeps_nothing() else None
+    _carried.set(box)
+    return box
+
+
 def load_store(user_id: str) -> dict[str, Any]:
-    path = _store_path(user_id)
-    if not path.exists():
-        return _empty_store()
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return _empty_store()
+    box = _carried.get()
+    if box:
+        data = json.loads(json.dumps(box.read(user_id)))
+    else:
+        path = _store_path(user_id)
+        if not path.exists():
+            return _empty_store()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            return _empty_store()
     if not isinstance(data, dict):
         return _empty_store()
     keys = data.get("keys") if isinstance(data.get("keys"), dict) else {}
@@ -216,6 +258,9 @@ def load_store(user_id: str) -> dict[str, Any]:
 
 
 def _write_store(user_id: str, data: dict[str, Any]) -> None:
+    box = _carried.get()
+    if box:
+        return box.write(user_id, data)
     path = _store_path(user_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -397,6 +442,17 @@ def using_own_llm_key(user_id: Optional[str]) -> bool:
     )
 
 
+def using_own_tts_key(user_id: Optional[str]) -> bool:
+    if not user_id:
+        return False
+    settings = settings_for_user(user_id)
+    platform = get_platform_settings()
+    return bool(settings.tts_api_key) and (
+        settings.tts_api_key != platform.tts_api_key
+        or settings.tts_base_url != platform.tts_base_url
+    )
+
+
 def _pick_provider(
     store: dict[str, Any],
     preferred: str,
@@ -509,13 +565,17 @@ def settings_for_user(user_id: Optional[str]) -> Settings:
                 tts_base = llm_base
                 tts_model = prefs.get("tts_model") or spec.get("default_tts") or tts_model
 
-    if prefs.get("llm_model"):
+    # On the public site the shared key runs only the models chosen for it:
+    # anyone can sign in there, and some models cost a hundred times more.
+    choose_llm = llm_key != platform.openrouter_api_key or not keeps_nothing()
+    choose_tts = tts_key != platform.tts_api_key or not keeps_nothing()
+    if choose_llm and prefs.get("llm_model"):
         llm_model = prefs["llm_model"]
-    if prefs.get("manim_model"):
+    if choose_llm and prefs.get("manim_model"):
         manim_model = prefs["manim_model"]
-    if prefs.get("vlm_model"):
+    if choose_llm and prefs.get("vlm_model"):
         vlm_model = prefs["vlm_model"]
-    if prefs.get("tts_model"):
+    if choose_tts and prefs.get("tts_model"):
         tts_model = prefs["tts_model"]
 
     return replace(
@@ -550,10 +610,7 @@ def public_key_state(user_id: str) -> dict[str, Any]:
     settings = settings_for_user(user_id)
     store = load_store(user_id)
     own_llm = using_own_llm_key(user_id)
-    own_tts = bool(settings.tts_api_key) and (
-        settings.tts_api_key != platform.tts_api_key
-        or settings.tts_base_url != platform.tts_base_url
-    )
+    own_tts = using_own_tts_key(user_id)
     return {
         "providers": providers_for_api(),
         "keys": list_configured_keys(user_id),

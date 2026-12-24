@@ -17,6 +17,7 @@ import {
   type ProviderCatalogItem,
   type YoutubeStatus,
 } from "@/lib/api";
+import { ON_DEVICE } from "@/lib/where";
 
 function SignInGate({ title, body }: { title: string; body: string }) {
   return (
@@ -72,7 +73,7 @@ export function SettingsHub() {
     return (
       <SignInGate
         title="Settings"
-        body="Sign in to add your own provider keys and connect YouTube."
+        body={ON_DEVICE ? "Sign in to add your own provider keys." : "Sign in to add your own provider keys and connect YouTube."}
       />
     );
   }
@@ -84,8 +85,9 @@ export function SettingsHub() {
         Settings
       </h1>
       <p className="mt-3 max-w-2xl text-[var(--ink-muted)]">
-        Bring your own API keys for any OpenAI-compatible provider, then connect
-        YouTube so paper pipelines can publish explainer videos to your channel.
+        {ON_DEVICE
+          ? "Bring your own API keys for any OpenAI-compatible provider. They are encrypted and kept in this browser only; we store no copy, so add them again on another device."
+          : "Bring your own API keys for any OpenAI-compatible provider, then connect YouTube so paper pipelines can publish explainer videos to your channel."}
       </p>
 
       {error ? (
@@ -94,13 +96,15 @@ export function SettingsHub() {
         </p>
       ) : null}
 
-      <YoutubeCard
-        status={youtube}
-        busy={busy}
-        setBusy={setBusy}
-        setError={setError}
-        onChange={setYoutube}
-      />
+      {ON_DEVICE ? null : (
+        <YoutubeCard
+          status={youtube}
+          busy={busy}
+          setBusy={setBusy}
+          setError={setError}
+          onChange={setYoutube}
+        />
+      )}
 
       <ProvidersCard
         state={keys}

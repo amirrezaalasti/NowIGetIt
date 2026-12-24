@@ -59,8 +59,9 @@ artifacts/*
 heating_demands/
 media/
 
-# Copied from sampleVideo/ for Next.js static serving (see copy-sample-video)
-public/samples/*.mp4
+# Copied from sampleVideo/ for Next.js static serving (see copy-sample-video).
+# The short ones ship with the site; the lecture (115 MB) does not.
+public/samples/cooling-demand.mp4
 
 # Built by scripts/build-studio.mjs
 /public/studio/

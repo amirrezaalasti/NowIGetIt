@@ -6,15 +6,18 @@ import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserMenu } from "@/components/UserMenu";
+import { ON_DEVICE } from "@/lib/where";
 
-const NAV = [
+const ALL = [
   { href: "/", label: "Create" },
   { href: "/examples", label: "Examples" },
   { href: "/learn", label: "Learn" },
   { href: "/understand", label: "Understand" },
   { href: "/library", label: "Library" },
   { href: "/connect", label: "Connect" },
-] as const;
+];
+/** Study slides need a server that keeps files. */
+const NAV = ALL.filter((item) => !ON_DEVICE || item.href !== "/understand");
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" || pathname.startsWith("/studio/") : pathname.startsWith(href);
