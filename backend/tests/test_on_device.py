@@ -19,6 +19,8 @@ def site(client, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setenv("STUDIO_ON_DEVICE", "1")
     monkeypatch.setenv("AUTH_SECRET", "a-secret-for-tests")
     device._used.clear()
+    device._known.clear()
+    monkeypatch.setattr(device, "_key_works", lambda *_: None)
     before = set(tmp_path.iterdir())
     yield client
     left = {p.name for p in set(tmp_path.iterdir()) - before} - {"_local"}
@@ -128,9 +130,9 @@ def test_a_deleted_database_is_no_database(monkeypatch) -> None:
 
 def test_the_health_page_needs_no_sign_in_and_tells_no_secrets(site, monkeypatch) -> None:
     device._known.clear()
-    monkeypatch.setattr(device, "_key_works", lambda: False)
+    monkeypatch.setattr(device, "_key_works", lambda *_: False)
     site.app.dependency_overrides.clear()
-    assert site.get("/api/studio/health").json() == {"checks": True, "shared_key_works": False, "draws": True}
+    assert site.get("/api/studio/health").json() == {"checks": True, "shared_key_works": False, "shared_voice_key_works": False, "draws": True}
     assert site.post("/api/studio/device/write", json={"prompt": "x"}).status_code == 401
     device._known.clear()
 
@@ -199,3 +201,31 @@ def test_the_shared_key_runs_only_the_models_chosen_for_it(site, monkeypatch) ->
     mine = settings_for_user("u1")
     assert (mine.openrouter_model, mine.tts_model, mine.tts_api_key) == ("very/expensive", "cheap/voice", "shared-key-aaaaaaaa")
     assert using_own_llm_key("u1") and not using_own_tts_key("u1")
+
+
+def test_a_refused_shared_key_is_said_before_anything_is_tried(site, monkeypatch) -> None:
+    assert site.get("/api/studio/options").json()["can_write"] is True
+    device._known.clear()
+    monkeypatch.setattr(device, "_key_works", lambda *_: False)
+    offered = site.get("/api/studio/options").json()
+    assert (offered["can_write"], offered["can_speak"]) == (False, False)
+    for path, body in (("/api/studio/device/write", {"prompt": "bread"}), ("/api/learn/generate/stream", {"kind": "quiz", "prompt": "bread"})):
+        refused = site.post(path, json=body)
+        assert refused.status_code == 402 and refused.json()["detail"]["code"] == "NO_SHARED_KEY", path
+    assert FakeModel.asked == []
+    # Someone with a key of their own does not depend on ours.
+    assert site.put("/api/me/keys", json={"provider": "openrouter", "api_key": "sk-or-v1-own-key-1234567890"}).status_code == 200
+    offered = site.get("/api/studio/options").json()
+    assert (offered["can_write"], offered["can_speak"]) == (True, True)
+
+
+def test_the_public_site_uses_no_database_even_if_one_is_configured(monkeypatch) -> None:
+    from backend import local_db
+
+    for name, value in {"SUPABASE_URL": "https://alive.example", "SUPABASE_SERVICE_ROLE_KEY": "x", "MONGODB_URI": "mongodb://alive.example"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("USE_SUPABASE", raising=False)
+    monkeypatch.setattr(local_db, "_exists", lambda _url: True)
+    assert local_db.supabase_available() and local_db.mongo_configured()
+    monkeypatch.setenv("STUDIO_ON_DEVICE", "1")
+    assert not local_db.supabase_available() and not local_db.mongo_configured()

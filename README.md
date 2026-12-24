@@ -299,7 +299,7 @@ Set `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `OPENROUTER_API_KE
 
 **Limit what the shared key can spend.** Each person may make 20 drafts, 120 changes and 800 voice lines a day with it, but that is counted by each running copy of the server and starts again when Vercel replaces one. Set a credit limit on the key itself at OpenRouter. People who add their own key are not limited.
 
-`GET /api/studio/health` needs no sign-in and says whether the checks run and whether the shared key works.
+`GET /api/studio/health` needs no sign-in and says whether the checks run and whether the shared keys for writing and voice work.
 
 ### Your own computer or server
 

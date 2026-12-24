@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 from urllib.parse import urlparse
 
+from backend.config import keeps_nothing
+
 logger = logging.getLogger(__name__)
 _LOCK = threading.Lock()
 StorageMode = Literal["local", "mongo", "supabase"]
@@ -57,13 +59,14 @@ def _exists(url: str) -> bool:
 
 
 def supabase_available() -> bool:
-    if _env_use_supabase() is False or not credentials_configured():
+    # The public site keeps nothing, whatever settings are left from before.
+    if keeps_nothing() or _env_use_supabase() is False or not credentials_configured():
         return False
     return _exists((os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL") or "").strip())
 
 
 def mongo_configured() -> bool:
-    return bool((os.getenv("MONGODB_URI") or os.getenv("MONGO_URI") or "").strip())
+    return not keeps_nothing() and bool((os.getenv("MONGODB_URI") or os.getenv("MONGO_URI") or "").strip())
 
 
 def _local_root() -> Path:

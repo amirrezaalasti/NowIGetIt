@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from backend import supabase_db as db
-from backend.config import get_settings
+from backend.config import get_platform_settings, get_settings
 from backend.llm import OpenRouterClient
 from backend.studio import author, engine, service
 
@@ -33,7 +33,14 @@ DAILY = {"write": 20, "change": 120, "say": 800}
 _used: Counter[tuple[int, str, str]] = Counter()
 
 
+def shared_key_fails(kind: str) -> bool:
+    """True once the provider has refused our own key for this kind of work."""
+    return shared_key_works("voice" if kind == "say" else "writing") is False
+
+
 def count(user_id: str, kind: str) -> None:
+    if shared_key_fails(kind):
+        raise db.QuotaExceededError("NO_SHARED_KEY", "Our own key is not working right now. Add your own key in Settings, or make the video from the chat app you already use.")
     today = int(time.time() // 86_400)
     for old in [k for k in _used if k[0] != today]:
         del _used[old]
@@ -136,24 +143,34 @@ def _checks_answer() -> bool:
         return False
 
 
-def _key_works() -> bool | None:
-    """Asks the provider about our own key. None when there is no telling."""
+def _key_works(key: str, base: str) -> bool | None:
+    """Asks the provider about a key of ours. None when there is no telling."""
     import httpx
 
-    settings = get_settings()
-    if not settings.openrouter_api_key:
+    if not key:
         return False
-    if "openrouter.ai" not in settings.openrouter_base_url:
+    if "openrouter.ai" not in base:
         return None
     try:
-        res = httpx.get(f"{settings.openrouter_base_url.rstrip('/')}/key", headers={"Authorization": f"Bearer {settings.openrouter_api_key}"}, timeout=8)
+        res = httpx.get(f"{base.rstrip('/')}/key", headers={"Authorization": f"Bearer {key}"}, timeout=8)
     except httpx.HTTPError:
         return None
-    if res.status_code != 200:
+    if res.status_code in (401, 403):
         return False
+    if res.status_code != 200:
+        return None
     left = (res.json().get("data") or {}).get("limit_remaining")
     return left is None or left > 0
 
 
+def shared_key_works(what: str) -> bool | None:
+    ours = get_platform_settings()
+    writing = (ours.openrouter_api_key, ours.openrouter_base_url)
+    voice = (ours.tts_api_key, ours.tts_base_url)
+    if what == "writing" or voice == writing:
+        return _lately("writing key", lambda: _key_works(*writing))
+    return _lately("voice key", lambda: _key_works(*voice))
+
+
 def health() -> dict[str, Any]:
-    return {"checks": _lately("checks", _checks_answer), "shared_key_works": _lately("key", _key_works), "draws": engine.available()}
+    return {"checks": _lately("checks", _checks_answer), "shared_key_works": shared_key_works("writing"), "shared_voice_key_works": shared_key_works("voice"), "draws": engine.available()}

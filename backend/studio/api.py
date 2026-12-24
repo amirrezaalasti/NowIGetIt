@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from backend import artifacts as store
 from backend import supabase_db as db
 from backend.auth import AuthUser, CurrentUser
-from backend.config import get_settings
+from backend.config import get_settings, keeps_nothing
 from backend.documents.source import SOURCE_CAP
 from backend.languages import languages_for_api
 from backend.studio import device, engine, service
@@ -145,13 +145,16 @@ def list_videos(user: CurrentUser) -> dict:
 @router.get("/options")
 def options(user: CurrentUser) -> dict:
     """What the composer offers: voices and languages that work with the user's keys."""
+    from backend.user_settings import using_own_llm_key, using_own_tts_key
+
     _user(user)
     settings = get_settings()
+    public = keeps_nothing()
     return {
         "voices": voices_for_api(),
         "languages": languages_for_api(),
-        "can_write": bool(settings.openrouter_api_key),
-        "can_speak": bool(settings.tts_api_key),
+        "can_write": bool(settings.openrouter_api_key) and not (public and not using_own_llm_key(user.id) and device.shared_key_fails("write")),
+        "can_speak": bool(settings.tts_api_key) and not (public and not using_own_tts_key(user.id) and device.shared_key_fails("say")),
         "engine": engine.available(),
         "default_voice": settings.tts_voice,
     }

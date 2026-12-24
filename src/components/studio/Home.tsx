@@ -182,7 +182,7 @@ function Composer() {
         {options && !options.can_write ? (
           <div className="mt-4">
             <Note>
-              No writing model is set up yet. <Link className="text-[var(--accent)] underline underline-offset-4" href="/settings">Add your own key</Link>, or let{" "}
+              {ON_DEVICE ? "Our own writing model is not available right now." : "No writing model is set up yet."} <Link className="text-[var(--accent)] underline underline-offset-4" href="/settings">Add your own key</Link>, or let{" "}
               <Link className="text-[var(--accent)] underline underline-offset-4" href="/connect">the chat app you already use</Link> write videos here at no extra cost.
             </Note>
           </div>

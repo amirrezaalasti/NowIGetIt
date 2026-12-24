@@ -1484,10 +1484,7 @@ export async function requestLearn(
       signal,
       cache: "no-store",
     });
-    if (!res.ok) {
-      const detail = await res.text();
-      throw new Error(detail || `Learn generate failed (${res.status})`);
-    }
+    if (!res.ok) throw await readError(res, `Learn generate failed (${res.status})`);
     await readSseStream(res, onEvent);
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
