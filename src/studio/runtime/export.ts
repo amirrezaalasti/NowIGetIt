@@ -7,6 +7,7 @@ import { registerAacEncoder } from "@mediabunny/aac-encoder";
 import { AudioBufferSource, BufferTarget, CanvasSource, canEncodeAudio, getFirstEncodableVideoCodec, Mp4OutputFormat, Output, Quality } from "mediabunny";
 import { beatKey, toSrt } from "../timeline";
 import type { Player } from "./player";
+import { liftOffZero } from "./silence";
 import { Camera } from "./snapshot";
 
 export const FPS = 30;
@@ -32,6 +33,13 @@ async function mix(player: Player, audio: Record<string, string>): Promise<Audio
   return desk.startRendering();
 }
 
+/** By now everything is encoded but the last bit. An encoder that is stuck must not leave people waiting. */
+const inTime = (work: Promise<unknown>) => {
+  let late: ReturnType<typeof setTimeout>;
+  const limit = new Promise((_, no) => (late = setTimeout(() => no(new Error("The file could not be finished. Try again, or use another browser.")), 90_000)));
+  return Promise.race([work, limit]).finally(() => clearTimeout(late));
+};
+
 export async function makeFile(player: Player, { height, audio }: ExportRequest, onProgress: (done: number, total: number) => void): Promise<Exported> {
   if (typeof VideoEncoder === "undefined") throw new Error("This browser cannot make video files. Use a current Chrome, Edge, Safari or Firefox.");
   const { timeline } = player;
@@ -48,7 +56,10 @@ export async function makeFile(player: Player, { height, audio }: ExportRequest,
   const sound = await mix(player, audio);
   let voice: AudioBufferSource | null = null;
   if (sound) {
-    if (!(await canEncodeAudio("aac", { numberOfChannels: 1, sampleRate: RATE }))) registerAacEncoder();
+    if (!(await canEncodeAudio("aac", { numberOfChannels: 1, sampleRate: RATE }))) {
+      registerAacEncoder();
+      liftOffZero(sound.getChannelData(0));
+    }
     voice = new AudioBufferSource({ codec: "aac", quality });
     output.addAudioTrack(voice);
   }
@@ -78,8 +89,7 @@ export async function makeFile(player: Player, { height, audio }: ExportRequest,
       if (k % 6 === 0) onProgress(k, frames);
     }
     picture.close();
-    await spoken;
-    await output.finalize();
+    await inTime(Promise.resolve(spoken).then(() => output.finalize()));
     onProgress(frames, frames);
     return { video: new Blob([target.buffer!], { type: "video/mp4" }), poster: poster!, captions: toSrt(timeline.captions), seconds: timeline.duration, frames, drawn, codec };
   } catch (err) {

@@ -4,7 +4,7 @@
  * keeps nothing.
  */
 import { ensureApiToken } from "@/lib/api";
-import { all, drop, filesOf, keep, one, put, within, type FileRow } from "@/lib/device-db";
+import { all, drop, filesOf, keep, one, packed, put, unpacked, within, type FileRow } from "@/lib/device-db";
 import type { Letter } from "@/lib/letter";
 import { request, smaller } from "@/lib/studio-server";
 import { StudioError, type ChatLine, type DraftBrief, type StudioClient, type StudioOptions, type StudioVideo, type Work } from "@/lib/studio-types";
@@ -48,7 +48,7 @@ function linkTo(f: FileRow): string {
   const key = `${f.video}/${f.name}/${f.at}`;
   const have = links.get(key);
   if (have) return have;
-  const made = URL.createObjectURL(f.blob);
+  const made = URL.createObjectURL(unpacked(f));
   links.set(key, made);
   return made;
 }
@@ -195,14 +195,14 @@ const fromUrl = async (url: string) => {
   return (await fetch(url)).blob();
 };
 
-type Copy = { nowigetit: 1; video: Saved; files: Array<Omit<FileRow, "blob" | "video"> & { data: string }> };
+type Copy = { nowigetit: 1; video: Saved; files: Array<Pick<FileRow, "name" | "at" | "seconds" | "text" | "voice"> & { data: string }> };
 
 /** Everything about a video in one file, to keep, to move to another device or to pass on. */
 export async function copyOf(id: string): Promise<{ name: string; file: Blob }> {
   const video = await one<Saved>("videos", id);
   if (!video) throw new StudioError("This video is not on this device.", 404);
   const files = await within<FileRow[]>(["files"], "readonly", (s, give) => (s("files").getAll(filesOf(id)).onsuccess = (e) => give((e.target as IDBRequest<FileRow[]>).result)));
-  const copy: Copy = { nowigetit: 1, video: { ...video, history: [] }, files: await Promise.all(files.map(async ({ name, at, seconds, text, voice, blob }) => ({ name, at, seconds, text, voice, data: await asUrl(blob) }))) };
+  const copy: Copy = { nowigetit: 1, video: { ...video, history: [] }, files: await Promise.all(files.map(async (f) => ({ name: f.name, at: f.at, seconds: f.seconds, text: f.text, voice: f.voice, data: await asUrl(unpacked(f)) }))) };
   return { name: `${fileName(video.title)}.nowigetit.json`, file: new Blob([JSON.stringify(copy)], { type: "application/json" }) };
 }
 export const fileName = (title: string) => title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "video";
@@ -221,7 +221,7 @@ export async function remove(id: string) {
 }
 
 /** The picture shown in the list of videos. */
-export const setPoster = (id: string, blob: Blob) => put("files", { video: id, name: "poster", blob, at: Date.now() } satisfies FileRow);
+export const setPoster = async (id: string, picture: Blob) => put("files", { video: id, name: "poster", ...(await packed(picture)), at: Date.now() } satisfies FileRow);
 
 export async function addSource(name: string, bytes: Uint8Array): Promise<Source> {
   const { readFile } = await import("@/lib/read-file");
@@ -254,7 +254,7 @@ async function collect(id: string, have?: number): Promise<boolean> {
   const { check } = await engine();
   const spec = check({ spec: letter.video }).spec;
   if (!spec) return false;
-  const files = await Promise.all(Object.entries(letter.pictures).map(async ([name, data], n): Promise<FileRow> => ({ video: id, name: `pictures/${name}`, blob: await fromUrl(data), at: Date.now() + n })));
+  const files = await Promise.all(Object.entries(letter.pictures).map(async ([name, data], n): Promise<FileRow> => ({ video: id, name: `pictures/${name}`, ...(await packed(await fromUrl(data))), at: Date.now() + n })));
   const news = { letter: letter.rev, sources: letter.sources };
   if (have === undefined) await create(id, { ...news, title: spec.title, rev: 1, spec, chat: [line("assistant", "This came from your chat app. Now it is saved here, on this device.")] }, files);
   else {
@@ -308,15 +308,9 @@ let offered: Promise<StudioOptions> | null = null;
 
 export const onDevice: StudioClient = {
   async list() {
-    const [videos, posters] = await Promise.all([all<Saved>("videos"), within<FileRow[]>(["files"], "readonly", (s, give) => {
-      const found: FileRow[] = [];
-      s("files").openCursor().onsuccess = (e) => {
-        const at = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
-        if (!at) return give(found);
-        if ((at.value as FileRow).name === "poster") found.push(at.value as FileRow);
-        at.continue();
-      };
-    })]);
+    const videos = await all<Saved>("videos");
+    // One by one: reading everything would load every recording and picture.
+    const posters = (await Promise.all(videos.map((v) => one<FileRow>("files", [v.id, "poster"])))).filter((f) => f !== undefined);
     const poster = new Map(posters.map((f) => [f.video, linkTo(f)]));
     return videos
       .sort((a, b) => b.updated - a.updated)
@@ -352,7 +346,7 @@ export const onDevice: StudioClient = {
       const { video: v, files = [] } = given as Copy;
       const id = newId();
       const spec = v.spec && (check({ spec: v.spec }).spec ?? refuse(check({ spec: v.spec })));
-      const rows = await Promise.all(files.map(async ({ data, ...f }): Promise<FileRow> => ({ ...f, video: id, blob: await fromUrl(data) })));
+      const rows = await Promise.all(files.map(async ({ data, ...f }): Promise<FileRow> => ({ ...f, video: id, ...(await packed(await fromUrl(data))) })));
       return create(id, { ...v, id, spec, updated: Date.now(), history: [], letter: undefined }, rows);
     }
     const report = COMMANDS.validate({ spec: video, byModel: true }) as Report;
@@ -422,7 +416,7 @@ export const onDevice: StudioClient = {
         for (let text = left.shift(); text; text = left.shift()) {
           signal.throwIfAborted();
           const res = await request("/device/say", { method: "POST", body: JSON.stringify({ text, voice: chosen }), signal });
-          const row: FileRow = { video: id, name: `voice/${crypto.randomUUID()}`, blob: await res.blob(), at: Date.now(), seconds: Number(res.headers.get("X-Seconds")), text, voice: chosen };
+          const row: FileRow = { video: id, name: `voice/${crypto.randomUUID()}`, ...(await packed(await res.blob())), at: Date.now(), seconds: Number(res.headers.get("X-Seconds")), text, voice: chosen };
           if (!(row.seconds! > 0)) throw new Error("A recording came back empty. Try again.");
           // Saved line by line: a failure never loses what is already there.
           await put("files", row);
@@ -454,12 +448,13 @@ export const onDevice: StudioClient = {
     if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || !(await createImageBitmap(file).then((b) => (b.close(), true), () => false))) throw new StudioError("Use a PNG, JPEG, WebP or GIF picture.", 400);
     const base = file.name.replace(/\.\w+$/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[^a-z]+/, "").slice(0, 34).replace(/-+$/, "") || "picture";
     let added = base;
+    const kept = await packed(file);
     await within<void>(["files"], "readwrite", (store, _give, stop) => {
       store("files").getAll(filesOf(id)).onsuccess = (e) => {
         const have = named((e.target as IDBRequest<FileRow[]>).result, "pictures").map(([name]) => name);
         if (have.length >= MAX_PICTURES) return stop(new StudioError(`A video can hold up to ${MAX_PICTURES} pictures.`, 400));
         for (let n = 2; have.includes(added); n += 1) added = `${base}-${n}`;
-        store("files").put({ video: id, name: `pictures/${added}`, blob: file, at: Date.now() } satisfies FileRow);
+        store("files").put({ video: id, name: `pictures/${added}`, ...kept, at: Date.now() } satisfies FileRow);
       };
     });
     return { ...(await show(id)), added };

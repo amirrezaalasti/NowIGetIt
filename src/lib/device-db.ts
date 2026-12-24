@@ -2,9 +2,13 @@
 
 export type FileRow = {
   video: string;
-  /** voice/…, pictures/<name> or poster */
+  /** voice/…, pictures/<name>, poster or audio */
   name: string;
-  blob: Blob;
+  /** Plain bytes: Safari's private windows cannot store a Blob. */
+  bytes?: ArrayBuffer;
+  type?: string;
+  /** Only in rows from the first version. */
+  blob?: Blob;
   at: number;
   seconds?: number;
   text?: string;
@@ -63,6 +67,10 @@ export const all = <T>(store: Store) => within<T[]>([store], "readonly", (s, giv
 export const one = <T>(store: Store, key: IDBValidKey) => within<T | undefined>([store], "readonly", (s, give) => (s(store).get(key).onsuccess = (e) => give((e.target as IDBRequest<T | undefined>).result)));
 export const put = (store: Store, value: unknown) => within<void>([store], "readwrite", (s) => void s(store).put(value));
 export const drop = (store: Store, key: IDBValidKey | IDBKeyRange) => within<void>([store], "readwrite", (s) => void s(store).delete(key));
+
+/** What to store of a file, and the file made from it again. */
+export const packed = async (file: Blob): Promise<Pick<FileRow, "bytes" | "type">> => ({ bytes: await file.arrayBuffer(), type: file.type });
+export const unpacked = (row: Pick<FileRow, "bytes" | "type" | "blob">): Blob => row.blob ?? new Blob([row.bytes!], { type: row.type });
 
 /** Every file of one video. */
 export const filesOf = (video: string) => IDBKeyRange.bound([video], [video, []]);
