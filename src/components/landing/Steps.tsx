@@ -30,7 +30,8 @@ export function Steps() {
         <div data-step={now} className="demo relative mx-auto aspect-[16/11.4] w-full max-w-md overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--bg-deep)] shadow-[0_40px_80px_-50px_rgba(0,0,0,0.6)] lg:max-w-none">
           <div className="demo-picture absolute inset-x-0 top-0 aspect-video overflow-hidden">
             <Image src="/landing/bread.webp" alt="" fill unoptimized className="object-cover" />
-            <Image src="/landing/bread-chalk.webp" alt="" fill unoptimized className="demo-chalk object-cover" />
+            {/* Cut away until its step, and Chrome does not fetch a lazy picture that is cut away. */}
+            <Image src="/landing/bread-chalk.webp" alt="" fill unoptimized loading="eager" fetchPriority="low" className="demo-chalk object-cover" />
           </div>
 
           <div className="demo-ask absolute inset-0 grid place-items-center p-[7%]">

@@ -92,8 +92,9 @@
   .slices[data-reveal="go"] .slice {
     animation: slice-in 0.9s var(--glide) calc(var(--i) * 70ms) backwards;
   }
+  /* Not cut away, or Chrome would only start to fetch them once they show. */
   .slices[data-reveal="wait"] .slice {
-    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%) !important;
+    opacity: 0;
   }
 
   /* ---- How it works ---- */
