@@ -39,9 +39,9 @@ const SHAPES = [
   { id: "1:1", label: "Square", hint: "Feeds" },
 ] as const;
 
-export function Home() {
+export function Home({ guest }: { guest: boolean }) {
   const { status } = useSession();
-  if (status === "unauthenticated") return <Landing />;
+  if (status === "unauthenticated" || (guest && status === "loading")) return <Landing />;
   if (status === "loading")
     return (
       <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-6 py-24">

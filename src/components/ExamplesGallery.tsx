@@ -6,6 +6,7 @@ import { InteractiveLab } from "@/components/InteractiveLab";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { QuizRunner } from "@/components/QuizRunner";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { Reveal } from "@/components/Reveal";
 import { LiveSample } from "@/components/studio/LiveSample";
 import { checkLabProgressLocally, gradeQuizLocally } from "@/lib/examples/local-grading";
 import {
@@ -329,7 +330,9 @@ export function ExamplesGallery() {
       {videos.length > 0 ? (
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           {videos.map((item) => (
-            <VideoCard key={item.slug} item={item} />
+            <Reveal key={item.slug} className="arrive [&>*]:h-full" at={0.15}>
+              <VideoCard item={item} />
+            </Reveal>
           ))}
         </div>
       ) : null}

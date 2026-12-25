@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Source_Sans_3 } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
 import { AuthTokenBridge } from "@/components/AuthTokenBridge";
+import { Gaze } from "@/components/Gaze";
 import { ThemeProvider, themeInitScript } from "@/components/ThemeProvider";
 import "./globals.css";
 
@@ -49,6 +50,7 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col">
         <AuthProvider>
           <AuthTokenBridge />
+          <Gaze />
           <ThemeProvider>{children}</ThemeProvider>
         </AuthProvider>
       </body>

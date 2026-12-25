@@ -31,6 +31,7 @@ function shouldProxyLocalApi(): boolean {
 const nextConfig: NextConfig = {
   // Vercel keeps no files between requests, so there the browser does.
   env: { NEXT_PUBLIC_STUDIO_ON_DEVICE: process.env.NEXT_PUBLIC_STUDIO_ON_DEVICE ?? (process.env.VERCEL ? "1" : "") },
+  experimental: { viewTransition: true },
   async rewrites() {
     // Keep /api/auth/* and /api/mcp on Next.js.
     // /api/jobs/:jobId/file/* is the App Router disk media route.

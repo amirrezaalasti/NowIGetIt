@@ -1,15 +1,32 @@
 "use client";
 
+import type { MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTheme } from "@/components/ThemeProvider";
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
 
+  function change(e: MouseEvent<HTMLButtonElement>) {
+    const root = document.documentElement;
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return toggleTheme();
+    const box = e.currentTarget.getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    root.style.setProperty("--wipe-x", `${x}px`);
+    root.style.setProperty("--wipe-y", `${y}px`);
+    root.style.setProperty("--wipe-r", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+    root.dataset.wipe = "";
+    const wipe = document.startViewTransition(() => flushSync(toggleTheme));
+    // Skipped when another change starts first; the theme is set either way.
+    wipe.ready.catch(() => undefined);
+    void wipe.finished.finally(() => delete root.dataset.wipe);
+  }
+
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={change}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       title={isDark ? "Light theme" : "Dark theme"}
       className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink-muted)] transition hover:border-[var(--accent)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"

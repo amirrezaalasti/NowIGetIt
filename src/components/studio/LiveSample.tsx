@@ -2,29 +2,41 @@
 
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { studio } from "@/lib/studio";
 import { ON_DEVICE } from "@/lib/where";
 import { THEME_INFO } from "@/studio/themes";
 import { LOOKS, type LookName } from "./LookPicker";
 import { Button, Icon, Note, Spinner } from "./ui";
 
+/** `still` is a moment worth showing, in seconds, while the video waits to be reached. */
 const SAMPLES = {
-  bread: { label: "Why bread rises", who: "Anyone", spec: () => import("@/studio/examples/everyday.json") },
-  tyre: { label: "Change a flat tyre", who: "Anyone", spec: () => import("@/studio/examples/tyre.json") },
-  crispr: { label: "Gene editing", who: "Anyone", spec: () => import("@/studio/examples/crispr.json") },
-  descent: { label: "Gradient descent", who: "Student", spec: () => import("@/studio/examples/gradient-descent.json") },
+  bread: { label: "Why bread rises", who: "Anyone", still: 24, spec: () => import("@/studio/examples/everyday.json") },
+  tyre: { label: "Change a flat tyre", who: "Anyone", still: 12.5, spec: () => import("@/studio/examples/tyre.json") },
+  crispr: { label: "Gene editing", who: "Anyone", still: 29, spec: () => import("@/studio/examples/crispr.json") },
+  descent: { label: "Gradient descent", who: "Student", still: 28, spec: () => import("@/studio/examples/gradient-descent.json") },
 };
 type Sample = keyof typeof SAMPLES;
 type FromStage = { studio?: true; kind: string; playing?: boolean };
 
+type Props = {
+  start?: Sample;
+  /** Set by the page around it, which then hears about every choice through `onPick`. */
+  value?: Sample;
+  onPick?: (sample: Sample) => void;
+  /** The video has come into view and starts to play. */
+  onSeen?: () => void;
+};
+
 /** A real video, drawn in the page by the same engine that exports it. Needs no account and no server. */
-export function LiveSample({ start = "bread" }: { start?: Sample }) {
+export function LiveSample({ start = "bread", value, onPick, onSeen }: Props) {
   const router = useRouter();
   const { status } = useSession();
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  const [sample, setSample] = useState<Sample>(start);
+  const [own, setOwn] = useState<Sample>(start);
+  const sample = value ?? own;
+  const drawn = useRef(sample);
   const [look, setLook] = useState<LookName | null>(null);
   const [shown, setShown] = useState<LookName | null>(null);
   const [near, setNear] = useState(false);
@@ -36,6 +48,8 @@ export function LiveSample({ start = "bread" }: { start?: Sample }) {
   // What the visitor wants, as opposed to what is happening while it is off screen.
   const wanted = useRef(true);
   const seen = useRef(false);
+  const drawing = useRef(false);
+  const started = useRef(false);
 
   const send = useCallback((m: object) => frame.current?.contentWindow?.postMessage({ studio: true, ...m }, location.origin), []);
   const load = useCallback(async () => {
@@ -45,37 +59,56 @@ export function LiveSample({ start = "bread" }: { start?: Sample }) {
     return { ...spec, theme: look ?? spec.theme };
   }, [sample, look]);
 
+  const cameIntoView = useEffectEvent(() => onSeen?.());
+  const play = useCallback(() => {
+    send({ kind: "play", ...(started.current ? {} : { t: 0 }) });
+    started.current = true;
+  }, [send]);
+  const isDrawn = useEffectEvent(() => {
+    drawing.current = true;
+    if (wanted.current && seen.current) play();
+    else if (!started.current) send({ kind: "seek", t: SAMPLES[sample].still });
+  });
+
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) wanted.current = false;
     const watch = new IntersectionObserver(
       ([e]) => {
         seen.current = e.isIntersecting;
-        if (e.isIntersecting) setNear(true);
-        send({ kind: e.isIntersecting && wanted.current ? "play" : "pause" });
+        if (e.isIntersecting) cameIntoView();
+        if (!e.isIntersecting) send({ kind: "pause" });
+        else if (wanted.current && drawing.current) play();
       },
-      { threshold: 0.3 },
+      // Half of it, so that a glimpse while the page is still settling does not start it.
+      { threshold: 0.5 },
     );
     watch.observe(box.current!);
+    // Fetched a little early, so it is drawn by the time it is reached.
+    const approach = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "400px" });
+    approach.observe(box.current!);
     const listen = (e: MessageEvent<FromStage>) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== location.origin || !e.data?.studio) return;
       const { kind } = e.data;
       if (kind === "ready") setReady(true);
       else if (kind === "loaded") {
         setLoaded(true);
-        if (wanted.current && seen.current) send({ kind: "play" });
+        isDrawn();
       } else if (kind === "state") setPlaying(Boolean(e.data.playing));
       else if (kind === "ended") setTimeout(() => wanted.current && seen.current && send({ kind: "play", t: 0 }), 1800);
     };
     addEventListener("message", listen);
     return () => {
       watch.disconnect();
+      approach.disconnect();
       removeEventListener("message", listen);
     };
-  }, [send]);
+  }, [send, play]);
 
   useEffect(() => {
     if (!ready) return;
     let gone = false;
+    if (drawn.current !== sample) send({ kind: "seek", t: 0 });
+    drawn.current = sample;
     void load().then((spec) => {
       if (gone) return;
       setShown(spec.theme);
@@ -84,16 +117,17 @@ export function LiveSample({ start = "bread" }: { start?: Sample }) {
     return () => {
       gone = true;
     };
-  }, [ready, load, send]);
+  }, [ready, load, send, sample]);
 
   function pick(next: Sample) {
-    setSample(next);
+    setOwn(next);
+    onPick?.(next);
     setLook(null);
-    send({ kind: "seek", t: 0 });
   }
   function toggle() {
     wanted.current = !playing;
-    send({ kind: playing ? "pause" : "play" });
+    if (playing) send({ kind: "pause" });
+    else play();
   }
   async function open() {
     setBusy(true);

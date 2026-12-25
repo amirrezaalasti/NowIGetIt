@@ -1,9 +1,11 @@
-// Draws the theme thumbnails in public/looks with the engine itself.
-// Run after changing a theme: npm run build:studio && node scripts/make-looks.mjs
+// Draws the theme thumbnails in public/looks with the engine itself, and large
+// versions in public/looks/large for the front page.
+// (sharp comes with Next.) Run after changing a theme: npm run build:studio && node scripts/make-looks.mjs
 import { spawn } from "node:child_process";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import sharp from "sharp";
 
 const themes = JSON.parse(`[${(await readFile("src/studio/spec.ts", "utf8")).match(/THEMES = \[([^\]]+)\]/)[1]}]`);
 const spec = (theme) => ({
@@ -42,13 +44,16 @@ const draw = (theme) =>
       child.on("close", async (code) => {
         const last = text.trim().split("\n").map((l) => JSON.parse(l)).pop();
         if (code || last.event === "error") return reject(new Error(last?.message ?? theme));
-        await copyFile(last.stills[0].file, `public/looks/${theme}.jpg`);
+        const picture = sharp(last.stills[0].file);
+        await picture.clone().resize(853).jpeg({ quality: 88 }).toFile(`public/looks/${theme}.jpg`);
+        await picture.clone().resize(1600).webp({ quality: 82 }).toFile(`public/looks/large/${theme}.webp`);
         await rm(out, { recursive: true });
         resolve();
       });
-      child.stdin.end(JSON.stringify({ spec: spec(theme), out, format: "jpeg", resolution: "480p" }));
+      child.stdin.end(JSON.stringify({ spec: spec(theme), out, format: "png", resolution: "1080p" }));
     });
   });
 
+await mkdir("public/looks/large", { recursive: true });
 for (let i = 0; i < themes.length; i += 3) await Promise.all(themes.slice(i, i + 3).map(draw));
 console.log(`${themes.length} looks drawn`);

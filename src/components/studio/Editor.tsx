@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BrandMark } from "@/components/BrandLogo";
 import { makeOnDevice } from "@/lib/studio-export";
 import { ON_DEVICE } from "@/lib/where";
 import { studio, clock, pictureOf, StudioError, type Resolution, type StudioOptions, type StudioVideo } from "@/lib/studio";
@@ -420,7 +421,7 @@ function Writing({ video }: { video: StudioVideo }) {
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-6 py-16 text-center">
       {video.work ? (
         <>
-          <Spinner />
+          <BrandMark size={128} animated mood="puzzled" />
           <p className="font-[family-name:var(--font-display)] text-2xl font-semibold" aria-live="polite">
             {video.work.message}
           </p>

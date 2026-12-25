@@ -40,11 +40,14 @@ export function Sparkle({ className }: { className?: string }) {
 export function BrandMark({
   size = 128,
   animated = false,
+  mood = "aha",
   className = "",
   title,
 }: {
   size?: number;
   animated?: boolean;
+  /** Before and after it clicks. */
+  mood?: "puzzled" | "aha";
   className?: string;
   title?: string;
 }) {
@@ -55,7 +58,7 @@ export function BrandMark({
       viewBox="0 0 120 120"
       width={size}
       height={size}
-      className={`brand-mark ${animated ? "brand-mark--animated" : ""} ${className}`}
+      className={`brand-mark ${animated ? "brand-mark--animated" : ""} ${mood === "puzzled" ? "brand-mark--puzzled" : ""} ${className}`}
       role={title ? "img" : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
@@ -93,22 +96,28 @@ export function BrandMark({
         </g>
         <g className="brand-mark-eye">
           <circle className="brand-mark-sclera" cx="55" cy="56" r="11" />
-          <circle className="brand-mark-pupil" cx="58" cy="53" r="6" />
-          <circle className="brand-mark-glint" cx="60" cy="50.8" r="1.8" />
+          <g className="brand-mark-gaze">
+            <circle className="brand-mark-pupil" cx="58" cy="53" r="6" />
+            <circle className="brand-mark-glint" cx="60" cy="50.8" r="1.8" />
+          </g>
         </g>
         <g className="brand-mark-eye">
           <circle className="brand-mark-sclera" cx="78" cy="47" r="10" />
-          <circle className="brand-mark-pupil" cx="81" cy="44.5" r="5.5" />
-          <circle className="brand-mark-glint" cx="82.8" cy="42.5" r="1.6" />
+          <g className="brand-mark-gaze">
+            <circle className="brand-mark-pupil" cx="81" cy="44.5" r="5.5" />
+            <circle className="brand-mark-glint" cx="82.8" cy="42.5" r="1.6" />
+          </g>
         </g>
-        <path
-          className="brand-mark-pupil"
-          d="M71 66c4-3 9-2 10 3 1 6-2 12-7 12-5 0-6-5-6-8 0-3 1-5 3-7z"
-        />
-        <path
-          className="brand-mark-tongue"
-          d="M70.5 76.5c2-2.2 6-2.2 8 0-1 2.6-2.6 3.8-4.4 3.8-2 0-3.4-1.6-3.6-3.8z"
-        />
+        <g className="brand-mark-mouth">
+          <path
+            className="brand-mark-pupil"
+            d="M71 66c4-3 9-2 10 3 1 6-2 12-7 12-5 0-6-5-6-8 0-3 1-5 3-7z"
+          />
+          <path
+            className="brand-mark-tongue"
+            d="M70.5 76.5c2-2.2 6-2.2 8 0-1 2.6-2.6 3.8-4.4 3.8-2 0-3.4-1.6-3.6-3.8z"
+          />
+        </g>
       </g>
     </svg>
   );

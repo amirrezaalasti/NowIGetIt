@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { auth } from "@/auth";
 import { AppHeader } from "@/components/AppHeader";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Home } from "@/components/studio/Home";
@@ -8,6 +9,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // Links to videos from the first generator used to live here.
   const { job } = await searchParams;
   if (typeof job === "string") redirect(`/classic?job=${encodeURIComponent(job)}`);
+  // Known here already, so visitors get the front page at once and not after a loading screen.
+  const guest = !(await auth())?.user;
   return (
     <main className="relative flex flex-1 flex-col overflow-x-clip bg-atmosphere">
       <div className="pointer-events-none absolute inset-0 grid-haze" aria-hidden />
@@ -23,7 +26,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </section>
           }
         >
-          <Home />
+          <Home guest={guest} />
         </Suspense>
       </div>
     </main>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, ViewTransition } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserMenu } from "@/components/UserMenu";
@@ -43,7 +43,7 @@ export function AppHeader() {
   }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--line)]/70 bg-[var(--bg-deep)]/70 backdrop-blur-md">
+    <header style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-30 border-b border-[var(--line)]/70 bg-[var(--bg-deep)]/70 backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-6">
           <Link
@@ -61,13 +61,15 @@ export function AppHeader() {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 text-sm transition ${
-                    active
-                      ? "bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_-2px_0_var(--accent)]"
-                      : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                  }`}
+                  className={`relative rounded-md px-3 py-1.5 text-sm transition ${active ? "text-[var(--ink)]" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
                 >
                   {item.label}
+                  {/* One line that slides to the page being opened. */}
+                  {active ? (
+                    <ViewTransition name="nav-mark" share="nav-mark" default="none">
+                      <span aria-hidden className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-[var(--accent)]" />
+                    </ViewTransition>
+                  ) : null}
                 </Link>
               );
             })}
